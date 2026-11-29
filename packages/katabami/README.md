@@ -44,10 +44,10 @@ pnpm add @katabami/i18next i18next
 ```ts
 import * as k from "katabami";
 
-const user = k.object({
-	age: k.int(),
-	name: k.string(),
-	tags: k.optional(k.array(k.string())),
+const user = k.decoder.object({
+	age: k.decoder.int(),
+	name: k.decoder.string(),
+	tags: k.decoder.optional(k.decoder.array(k.decoder.string())),
 });
 
 type User = k.Infer<typeof user>;
@@ -68,6 +68,18 @@ if (result.ok) {
 user.decodeString('{"age":20,"name":"Ada"}');
 ```
 
+The matching encoder checks a value you already typed, then `encodeString` serializes it:
+
+```ts
+const encoded = k.encoder.object({
+	age: k.encoder.int(),
+	name: k.encoder.string(),
+});
+
+encoded.encodeString({ age: 20, name: "Ada" });
+// { ok: true, value: '{"age":20,"name":"Ada"}' }
+```
+
 ## Issues
 
 Decode failures keep a nested issue tree you can read like the input:
@@ -75,10 +87,10 @@ Decode failures keep a nested issue tree you can read like the input:
 ```ts
 import * as k from "katabami";
 
-const decoder = k.object({
-	user: k.object({
-		age: k.int(),
-		name: k.string(),
+const decoder = k.decoder.object({
+	user: k.decoder.object({
+		age: k.decoder.int(),
+		name: k.decoder.string(),
 	}),
 });
 
@@ -102,11 +114,11 @@ import { replaceSchema } from "katabami/dev";
 
 export const date = () =>
 	replaceSchema(
-		k.string().andThen((value) => {
+		k.decoder.string().andThen((value) => {
 			const parsed = new Date(value);
 			return Number.isNaN(parsed.getTime())
-				? k.failed("Expected an ISO 8601 date-time.")
-				: k.succeed(parsed);
+				? k.decoder.failed("Expected an ISO 8601 date-time.")
+				: k.decoder.succeed(parsed);
 		}),
 		{ format: "date-time", kind: "string" },
 	);

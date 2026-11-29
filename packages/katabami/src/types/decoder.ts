@@ -226,10 +226,18 @@ export type IndexDecodeResponse<T extends Decoder<unknown>> =
 	T extends Decoder<infer A> ? A : never;
 
 /**
- * The inferred type of a decoder.
+ * The inferred output of a decoder or encoder.
+ * Decoder output is the decoded value. Encoder output is the encoded value.
  */
-export type Infer<T extends Decoder<unknown, Issues, boolean>> =
-	T extends Decoder<infer A, Issues, boolean> ? A : "";
+export type Infer<
+	T extends
+		| { encodeValue: (value: never) => unknown }
+		| Decoder<unknown, Issues, boolean>,
+> = T extends { encodeValue: (value: never) => infer R }
+	? InferEncoded<R>
+	: T extends Decoder<infer A, Issues, boolean>
+		? A
+		: "";
 
 /**
  * The issues type of a decoder.
@@ -475,6 +483,7 @@ export type UnionDecodeResponse<T> =
 	UnionHasPromise<T> extends true
 		? Promise<UnionDecodeResponseResolvedHelper<T>>
 		: UnionDecodeResponseHelper<T>;
+
 /**
  * The type of a union decoder in canonical order.
  */
@@ -488,7 +497,6 @@ type _UnionDecoders<T extends unknown[]> = T extends [infer A, ...infer B]
 		? [Decoder<A>, ..._UnionDecoders<B>]
 		: [Decoder<A>]
 	: [];
-
 /**
  * A field decoder wrapping another decoder.
  */
@@ -509,6 +517,17 @@ type AtFieldDecoder<
 	>,
 	SchemaAsyncOf<U>
 >;
+
+/**
+ * Reads an encoder output back out of {@link DecodeResult}.
+ * Promise outputs stay promises, matching {@link Infer} on decoders.
+ */
+type InferEncoded<T> =
+	T extends Promise<infer R>
+		? Promise<InferEncodedValue<R>>
+		: InferEncodedValue<T>;
+
+type InferEncodedValue<T> = T extends { ok: true; value: infer V } ? V : never;
 
 /**
  * The helper type to check if a record has a promise.

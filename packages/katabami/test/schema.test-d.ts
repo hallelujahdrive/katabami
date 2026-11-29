@@ -1,19 +1,15 @@
 import { describe, expectTypeOf, test } from "vitest";
 import {
-	array,
 	type Decoder,
 	type DecoderSchema,
 	type Infer,
 	type Issues,
-	int,
-	lazy,
-	object,
-	record,
 	type SchemaAsyncOf,
 	type SchemaResult,
-	string,
-	succeed,
+	decoder as katabamiDecoder,
 } from "../src";
+
+const { array, int, lazy, object, record, string, succeed } = katabamiDecoder;
 
 type GetSchema<T extends Decoder<unknown, Issues, boolean>> = ReturnType<
 	T["getSchema"]

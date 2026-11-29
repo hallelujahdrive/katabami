@@ -1,13 +1,19 @@
 import { describe, expect, test } from "vitest";
 import {
+	createIssues,
+	flattenIssues,
+	getIssueMessage,
+	type UnflattenedIssues,
+	unflattenIssues,
+	decoder as katabamiDecoder,
+} from "../src";
+
+const {
 	array,
 	at,
 	boolean,
-	createIssues,
 	failed,
 	field,
-	flattenIssues,
-	getIssueMessage,
 	index,
 	int,
 	literal,
@@ -20,10 +26,8 @@ import {
 	record,
 	string,
 	tuple,
-	type UnflattenedIssues,
-	unflattenIssues,
 	union,
-} from "../src";
+} = katabamiDecoder;
 
 describe("issues", () => {
 	describe("array decoder", () => {

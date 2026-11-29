@@ -5,13 +5,14 @@ import {
 	type FormattedIssue,
 	type Formatter,
 	getIssueMessage,
-	object,
 	serializeDecodeResult,
-	string,
 	type UnflattenedIssues,
 	type UnflattenedIssuesFromDecoder,
 	unwrapDecodeResult,
+	decoder as katabamiDecoder,
 } from "../src";
+
+const { object, string } = katabamiDecoder;
 
 describe("serializeDecodeResult", () => {
 	test("flattens failed issues and restores typed paths without a generic", () => {

@@ -5,7 +5,7 @@ import {
 import "@hyperjump/json-schema/draft-07";
 import { BASIC } from "@hyperjump/json-schema/experimental";
 import "@hyperjump/json-schema/openapi-3-0";
-import * as katabami from "katabami";
+import * as k from "katabami";
 import { replaceSchema } from "katabami/dev";
 import { describe, expect, test } from "vitest";
 import { toJsonSchema, toStandardJsonSchema } from "../src";
@@ -22,7 +22,7 @@ const META_SCHEMA_URI = {
 } as const satisfies Record<SupportedTarget, string>;
 
 const fixtures: Record<string, Parameters<typeof toJsonSchema>[0]> = {
-	array: katabami.array(katabami.string()),
+	array: k.decoder.array(k.decoder.string()),
 	arrayConstraints: {
 		element: { kind: "string" },
 		kind: "array",
@@ -30,75 +30,81 @@ const fixtures: Record<string, Parameters<typeof toJsonSchema>[0]> = {
 		minItems: 1,
 		uniqueItems: true,
 	},
-	at: katabami.at(["person", "name"], katabami.string()),
-	boolean: katabami.boolean(),
+	at: k.decoder.at(["person", "name"], k.decoder.string()),
+	boolean: k.decoder.boolean(),
 	decoderSchema: { kind: "string" },
-	field: katabami.field("name", katabami.string()),
-	fieldNullable: katabami.field("name", katabami.nullable(katabami.string())),
-	fieldOptional: katabami.field("name", katabami.optional(katabami.string())),
-	index: katabami.index(1, katabami.int()),
-	integer: katabami.int(),
+	field: k.decoder.field("name", k.decoder.string()),
+	fieldNullable: k.decoder.field(
+		"name",
+		k.decoder.nullable(k.decoder.string()),
+	),
+	fieldOptional: k.decoder.field(
+		"name",
+		k.decoder.optional(k.decoder.string()),
+	),
+	index: k.decoder.index(1, k.decoder.int()),
+	integer: k.decoder.int(),
 	integerConstraints: {
 		exclusiveMaximum: 100,
 		kind: "integer",
 		minimum: 0,
 		multipleOf: 2,
 	},
-	literal: katabami.literal("foo"),
-	literalNull: katabami.literal(null),
-	mapAllOf: katabami.map(
+	literal: k.decoder.literal("foo"),
+	literalNull: k.decoder.literal(null),
+	mapAllOf: k.decoder.map(
 		(name, age) => [name, age] as const,
-		katabami.string(),
-		katabami.int(),
+		k.decoder.string(),
+		k.decoder.int(),
 	),
-	mapFields: katabami.map(
+	mapFields: k.decoder.map(
 		(name, age) => ({ age, name }),
-		katabami.field("name", katabami.string()),
-		katabami.field("age", katabami.int()),
+		k.decoder.field("name", k.decoder.string()),
+		k.decoder.field("age", k.decoder.int()),
 	),
-	nestedObject: katabami.object({
-		items: katabami.array(katabami.string()),
-		user: katabami.object({
-			age: katabami.int(),
-			name: katabami.optional(katabami.string()),
+	nestedObject: k.decoder.object({
+		items: k.decoder.array(k.decoder.string()),
+		user: k.decoder.object({
+			age: k.decoder.int(),
+			name: k.decoder.optional(k.decoder.string()),
 		}),
 	}),
-	never: katabami.failed(),
-	nullable: katabami.nullable(katabami.string()),
-	nullableUnion: katabami.nullable(
-		katabami.union(katabami.string(), katabami.int()),
+	never: k.decoder.failed(),
+	nullable: k.decoder.nullable(k.decoder.string()),
+	nullableUnion: k.decoder.nullable(
+		k.decoder.union(k.decoder.string(), k.decoder.int()),
 	),
-	number: katabami.number(),
+	number: k.decoder.number(),
 	numberExclusive: {
 		exclusiveMinimum: 0,
 		kind: "number",
 		maximum: 10,
 	},
-	object: katabami.object({
-		age: katabami.int(),
-		name: katabami.optional(katabami.string()),
+	object: k.decoder.object({
+		age: k.decoder.int(),
+		name: k.decoder.optional(k.decoder.string()),
 	}),
-	objectNullable: katabami.object({
-		age: katabami.int(),
-		name: katabami.nullable(katabami.string()),
+	objectNullable: k.decoder.object({
+		age: k.decoder.int(),
+		name: k.decoder.nullable(k.decoder.string()),
 	}),
-	oneOrMore: katabami.oneOrMore(katabami.string()),
-	optional: katabami.optional(katabami.string()),
-	optionalUnion: katabami.optional(
-		katabami.union(katabami.string(), katabami.int()),
+	oneOrMore: k.decoder.oneOrMore(k.decoder.string()),
+	optional: k.decoder.optional(k.decoder.string()),
+	optionalUnion: k.decoder.optional(
+		k.decoder.union(k.decoder.string(), k.decoder.int()),
 	),
-	record: katabami.record(katabami.string(), katabami.int()),
-	string: katabami.string(),
-	stringFormat: replaceSchema(katabami.string(), {
+	record: k.decoder.record(k.decoder.string(), k.decoder.int()),
+	string: k.decoder.string(),
+	stringFormat: replaceSchema(k.decoder.string(), {
 		format: "date-time",
 		kind: "string",
 		minLength: 1,
 	}),
-	tuple: katabami.tuple(katabami.string(), katabami.int()),
+	tuple: k.decoder.tuple(k.decoder.string(), k.decoder.int()),
 	tupleEmpty: { elements: [], kind: "tuple" },
-	tupleSingle: katabami.tuple(katabami.string()),
-	union: katabami.union(katabami.string(), katabami.int()),
-	unknown: katabami.value(),
+	tupleSingle: k.decoder.tuple(k.decoder.string()),
+	union: k.decoder.union(k.decoder.string(), k.decoder.int()),
+	unknown: k.decoder.value(),
 };
 
 const validateTargetSchema = (target: SupportedTarget, schema: JsonSchema) =>
@@ -123,7 +129,7 @@ describe.each(SUPPORTED_TARGETS)("target %s meta-schema", (target) => {
 	});
 
 	test("toStandardJsonSchema input matches the target spec", async () => {
-		const schema = toStandardJsonSchema(katabami.string());
+		const schema = toStandardJsonSchema(k.decoder.string());
 		const json = schema["~standard"].jsonSchema.input({ target });
 		const output = await validateTargetSchema(target, json);
 

@@ -5,13 +5,12 @@ import {
 	type DecoderSchema,
 	type Infer,
 	type IssuesFromDecoder,
-	lazy,
-	object,
 	type SchemaAsyncOf,
-	string,
-	succeed,
+	decoder as katabamiDecoder,
 } from "../src";
 import { replaceSchema } from "../src/dev";
+
+const { lazy, object, string, succeed } = katabamiDecoder;
 
 describe("replaceSchema", () => {
 	test("keeps inferred value and issue types", () => {

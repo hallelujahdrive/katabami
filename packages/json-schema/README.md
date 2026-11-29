@@ -20,9 +20,9 @@ pnpm add katabami @katabami/json-schema
 import { toJsonSchema, toStandardJsonSchema } from "@katabami/json-schema";
 import * as k from "katabami";
 
-const decoder = k.object({
-	age: k.int(),
-	name: k.optional(k.string()),
+const decoder = k.decoder.object({
+	age: k.decoder.int(),
+	name: k.decoder.optional(k.decoder.string()),
 });
 
 toJsonSchema(decoder);

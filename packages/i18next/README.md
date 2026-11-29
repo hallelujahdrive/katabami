@@ -30,7 +30,7 @@ await i18next.use(initKatabami).init({
 });
 
 const format = createFormatter(i18next.t);
-const result = k.string().decodeValue(1);
+const result = k.decoder.string().decodeValue(1);
 
 if (!result.ok) {
 	k.getIssueMessage(result.issues)?.format(format);

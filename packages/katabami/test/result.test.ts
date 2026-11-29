@@ -1,16 +1,14 @@
 import { describe, expect, test } from "vitest";
 import {
-	array,
 	DecodeError,
 	deserializeDecodeResult,
 	getIssueMessage,
-	int,
-	object,
 	serializeDecodeResult,
-	string,
-	union,
 	unwrapDecodeResult,
+	decoder as katabamiDecoder,
 } from "../src";
+
+const { array, int, object, string, union } = katabamiDecoder;
 
 describe("serializeDecodeResult", () => {
 	test("round-trips a successful result", () => {

@@ -166,7 +166,7 @@ const returnsPromise = (fn: (value: never) => unknown): boolean => {
 };
 
 const isDecoderAsync = (decoder: unknown): boolean =>
-	decoder instanceof Decoder && decoder.isAsync;
+	decoder instanceof Codec && decoder.isAsync;
 
 const anyDecoderAsync = (decoders: readonly IDecoder<unknown>[]): boolean =>
 	decoders.some(isDecoderAsync);
@@ -309,10 +309,11 @@ export function value<T = unknown>(): IDecoder<T, never> {
 /**
  * Implementation of the Decoder interface.
  */
-class Decoder<
+export class Codec<
 	T,
 	I extends Issues = Issues<TypeOf<T>>,
 	S extends boolean = false,
+	In = unknown,
 > implements IDecoder<T, I, S> {
 	readonly isAsync: boolean;
 
@@ -362,11 +363,11 @@ class Decoder<
 	/**
 	 * Returns a decoder with the same decode behavior and a replaced schema.
 	 */
-	public static replaceSchema<U, J extends Issues>(
-		decoder: Decoder<U, J, boolean>,
+	public static replaceSchema<U, J extends Issues, In = unknown>(
+		decoder: Codec<U, J, boolean, In>,
 		schema: DecoderSchema,
-	): Decoder<U, J, false> {
-		return new Decoder<U, J, false>(
+	): Codec<U, J, false, In> {
+		return new Codec<U, J, false, In>(
 			decoder.decodeFunc,
 			decoder.cacheFunc,
 			staticSchemaDescriptor(schema),
@@ -384,7 +385,7 @@ class Decoder<
 	public andThen<U, J extends Issues = Issues<TypeOf<U>>>(
 		nextFunc: (value: Resolved<T>) => Awaitable<IDecoder<U, J>>,
 	): IDecoder<U, MergeIssues<I, J>, S> {
-		return new Decoder<U, MergeIssues<I, J>, S>(
+		return new Codec<U, MergeIssues<I, J>, S, In>(
 			andThenFunc.call(
 				this,
 				nextFunc as unknown as (
@@ -407,7 +408,7 @@ class Decoder<
 	public catch<K extends Issues>(
 		catchFunc: CatchFunction<T, I, K>,
 	): IDecoder<T, K, S> {
-		return new Decoder(
+		return new Codec<T, K, S, In>(
 			this.decodeFunc,
 			catchFunc as CatchFunction<T, Issues, K>,
 			this.schemaDescriptor,
@@ -471,6 +472,79 @@ class Decoder<
 	}
 
 	/**
+	 * Encodes a typed value as JSON text.
+	 * When encoding is async, returns Promise; otherwise returns Result.
+	 */
+	public encodeString(
+		value: In,
+	): DecodeResult<
+		string,
+		MergeIssues<I, Issues<"serializeJson", Issue<"serializeJson", never>>>
+	> {
+		const encoded = this.encodeValue(value);
+
+		const finish = (
+			result: Result<Resolved<T>, I>,
+		): Result<
+			string,
+			MergeIssues<I, Issues<"serializeJson", Issue<"serializeJson", never>>>
+		> => {
+			if (!result.ok) {
+				return result as Result<
+					string,
+					MergeIssues<I, Issues<"serializeJson", Issue<"serializeJson", never>>>
+				>;
+			}
+
+			try {
+				const text = JSON.stringify(result.value);
+
+				if (typeof text !== "string") {
+					return {
+						issues: createIssues(
+							"serializeJson",
+							"issue.failedToDecode",
+						) as MergeIssues<
+							I,
+							Issues<"serializeJson", Issue<"serializeJson", never>>
+						>,
+						ok: false,
+					};
+				}
+
+				return { ok: true, value: text };
+			} catch {
+				return {
+					issues: createIssues(
+						"serializeJson",
+						"issue.failedToDecode",
+					) as MergeIssues<
+						I,
+						Issues<"serializeJson", Issue<"serializeJson", never>>
+					>,
+					ok: false,
+				};
+			}
+		};
+
+		return toDecodeResult(
+			mapAwaitable(encoded as Awaitable<Result<Resolved<T>, I>>, finish),
+			this.isAsync,
+		) as DecodeResult<
+			string,
+			MergeIssues<I, Issues<"serializeJson", Issue<"serializeJson", never>>>
+		>;
+	}
+
+	/**
+	 * Encodes a typed value as T.
+	 * When T is Promise, returns Promise<Result<Resolved<T>, I>>; otherwise returns Result<T, I>.
+	 */
+	public encodeValue(value: In): DecodeResult<T, I> {
+		return this.decodeValue(value);
+	}
+
+	/**
 	 * Returns the minimal schema describing the values this decoder accepts.
 	 */
 	public getSchema(): SchemaResult<S> {
@@ -483,7 +557,7 @@ class Decoder<
 	 * @returns {IDecoder<U, I>}
 	 */
 	public map<U>(_mapFunc: (value: Resolved<T>) => U): IDecoder<U, I, S> {
-		return new Decoder<U, I, S>(
+		return new Codec<U, I, S, In>(
 			mapFunc.call(
 				this,
 				_mapFunc as (value: unknown) => unknown,
@@ -526,7 +600,7 @@ function andThenFunc<
 	I extends Issues = Issues<TypeOf<T>>,
 	J extends Issues = Issues<TypeOf<U>>,
 >(
-	this: Decoder<T, I, boolean>,
+	this: Codec<T, I, boolean, unknown>,
 	nextFunc: (value: Resolved<T>) => Awaitable<IDecoder<U, J>>,
 ): (value: unknown) => Awaitable<Result<U, I | J>> {
 	return (value) => {
@@ -560,7 +634,7 @@ function andThenHelper<
 	I extends Issues = Issues<TypeOf<T>>,
 	J extends Issues = Issues<TypeOf<U>>,
 >(
-	this: Decoder<T, I, boolean>,
+	this: Codec<T, I, boolean, unknown>,
 	nextDecoder: Awaitable<IDecoder<U, J>>,
 	value: unknown,
 ): Awaitable<Result<U, I | J>> {
@@ -570,7 +644,7 @@ function andThenHelper<
 }
 
 function mapFunc<T, U, I extends Issues = Issues<TypeOf<T>>>(
-	this: Decoder<T, I, boolean>,
+	this: Codec<T, I, boolean, unknown>,
 	_mapFunc: (value: Resolved<T>) => Awaitable<U>,
 ): (value: unknown) => Awaitable<Result<U, I>> {
 	return (value: unknown) => {
@@ -608,7 +682,7 @@ const typeOf = (value: unknown): TypeKeys => {
 /**
  * A decoder for booleans.
  */
-const booleanDecoder = new Decoder<
+const booleanDecoder = new Codec<
 	boolean,
 	Issues<
 		"boolean",
@@ -655,7 +729,7 @@ const decodeFailedFunc =
  * A decoder that always fails with the given message and issues.
  * @returns {DecodeFunction<never, Issues<"failed", Issue<"failed", "issue.failedToDecode", never>>>} A decoder that always fails with the given message and issues.
  */
-const failedDecoder = new Decoder<
+const failedDecoder = new Codec<
 	never,
 	Issues<"failed", Issue<"failed", "issue.failedToDecode", never>>
 >(
@@ -667,7 +741,7 @@ const failedDecoder = new Decoder<
 /**
  * A decoder for integers.
  */
-const integerDecoder = new Decoder<
+const integerDecoder = new Codec<
 	number,
 	Issues<
 		"integer",
@@ -711,7 +785,7 @@ const integerDecoder = new Decoder<
 /**
  * A decoder for numbers.
  */
-const numberDecoder = new Decoder<
+const numberDecoder = new Codec<
 	number,
 	Issues<
 		"number",
@@ -740,7 +814,7 @@ const numberDecoder = new Decoder<
 /**
  * A decoder for strings.
  */
-const stringDecoder = new Decoder<
+const stringDecoder = new Codec<
 	string,
 	Issues<
 		"string",
@@ -771,7 +845,7 @@ const stringDecoder = new Decoder<
  * @param {unknown} value - The value to return.
  * @returns {DecodeFunction<unknown>} A decoder that always returns the given value.
  */
-const valueDecoder = new Decoder<unknown, never>(
+const valueDecoder = new Codec<unknown, never>(
 	(value) => {
 		return { ok: true, value };
 	},
@@ -1653,7 +1727,7 @@ export function array<T, U extends IDecoder<T> = IDecoder<T>>(
 	>,
 	SchemaAsyncOf<U>
 > {
-	return new Decoder<
+	return new Codec<
 		ArrayDecodeResponse<U>,
 		ArrayDecodeIssues<
 			U,
@@ -1748,7 +1822,7 @@ export function failed<
 			false
 		>;
 
-	return new Decoder<never, Issues<"failed", Issue<"failed", T, never>>, false>(
+	return new Codec<never, Issues<"failed", Issue<"failed", T, never>>, false>(
 		decodeFailedFunc(message),
 		undefined,
 		staticSchemaDescriptor(neverSchema),
@@ -1785,7 +1859,7 @@ export function field<
 	>,
 	SchemaAsyncOf<U>
 > {
-	return new Decoder<
+	return new Codec<
 		FieldDecodeResponse<U>,
 		FieldDecodeIssues<
 			U,
@@ -1835,7 +1909,7 @@ export function index<
 	>,
 	SchemaAsyncOf<U>
 > {
-	return new Decoder<
+	return new Codec<
 		IndexDecodeResponse<U>,
 		IndexDecodeIssues<
 			U,
@@ -1905,7 +1979,7 @@ export function lazy<T, I extends Issues = Issues>(
 export function lazy<T, I extends Issues = Issues>(
 	lazyFunc: () => Awaitable<IDecoder<T, I>>,
 ): IDecoder<T, I, SchemaAsyncOf<IDecoder<T, I>> | true> {
-	return new Decoder<T, I>(
+	return new Codec<T, I>(
 		decodeLazyFunc(lazyFunc),
 		undefined,
 		lazySchemaDescriptor(lazyFunc),
@@ -1938,7 +2012,7 @@ export function literal<T extends Primitive>(
 		  >
 	>
 > {
-	return new Decoder(
+	return new Codec(
 		decodeLiteralFunc(expected),
 		undefined,
 		staticSchemaDescriptor(literalSchema(expected)),
@@ -1956,7 +2030,7 @@ export function map<
 	MapDecodeIssues<U>,
 	TupleSchemaHasPromise<U> extends true ? true : false
 > {
-	return new Decoder<
+	return new Codec<
 		MapDecodeResponse<MapDecodeFunction<T, U>>,
 		MapDecodeIssues<U>,
 		TupleSchemaHasPromise<U> extends true ? true : false
@@ -1982,7 +2056,7 @@ export function nullable<
 	I extends Issues = Issues,
 	S extends boolean = false,
 >(decoder: IDecoder<T, I, S>): IDecoder<NullableDecodeResponse<T>, I, S> {
-	return new Decoder<NullableDecodeResponse<T>, I, S>(
+	return new Codec<NullableDecodeResponse<T>, I, S>(
 		(value) => {
 			if (value === null)
 				return { ok: true, value: null } as Result<
@@ -2045,7 +2119,7 @@ export function object<
 	>,
 	RecordSchemaHasPromise<U> extends true ? true : false
 > {
-	return new Decoder<
+	return new Codec<
 		ObjectDecodeResponse<U>,
 		ObjectDecodeIssues<
 			U,
@@ -2093,7 +2167,7 @@ export function oneOrMore<T, U extends IDecoder<T> = IDecoder<T>>(
 	>,
 	SchemaAsyncOf<U>
 > {
-	return new Decoder<
+	return new Codec<
 		OneOrMoreDecodeResponse<U>,
 		ArrayDecodeIssues<
 			U,
@@ -2131,7 +2205,7 @@ export function optional<
 	I extends Issues = Issues,
 	S extends boolean = false,
 >(decoder: IDecoder<T, I, S>): IDecoder<OptionalDecodeResponse<T>, I, S> {
-	return new Decoder<OptionalDecodeResponse<T>, I, S>(
+	return new Codec<OptionalDecodeResponse<T>, I, S>(
 		(value) => {
 			if (value == null)
 				return { ok: true, value: undefined } as Result<
@@ -2179,7 +2253,7 @@ export function record<
 	>,
 	[SchemaAsyncOf<K>, SchemaAsyncOf<V>] extends [false, false] ? false : true
 > {
-	return new Decoder<
+	return new Codec<
 		RecordDecodeResponse<K, V>,
 		RecordDecodeIssues<
 			K,
@@ -2217,11 +2291,11 @@ export function replaceSchema<T, I extends Issues>(
 	decoder: IDecoder<T, I, boolean>,
 	schema: DecoderSchema,
 ): IDecoder<T, I, false> {
-	if (!(decoder instanceof Decoder)) {
+	if (!(decoder instanceof Codec)) {
 		throw new TypeError("Expected a Katabami Decoder");
 	}
 
-	return Decoder.replaceSchema(decoder as Decoder<T, I, boolean>, schema);
+	return Codec.replaceSchema(decoder as Codec<T, I, boolean>, schema);
 }
 
 /**
@@ -2251,7 +2325,7 @@ export function string(): IDecoder<
  * @returns {IDecoder<T>} A decoder that always returns the given value.
  */
 export function succeed<T>(value: T): IDecoder<T, never> {
-	return new Decoder<T, never>(
+	return new Codec<T, never>(
 		decodeSucceedFunc(value),
 		undefined,
 		staticSchemaDescriptor(unknownSchema),
@@ -2289,7 +2363,7 @@ export function tuple<
 	>,
 	TupleSchemaHasPromise<U> extends true ? true : false
 > {
-	return new Decoder<
+	return new Codec<
 		TupleDecodeResponse<U>,
 		TupleDecodeIssues<
 			U,
@@ -2331,7 +2405,7 @@ export function union<
 	UnionDecodeIssues<U, Issue<"union", "issue.invalidUnion", undefined>>,
 	TupleSchemaHasPromise<U> extends true ? true : false
 > {
-	return new Decoder<
+	return new Codec<
 		UnionDecodeResponse<U>,
 		UnionDecodeIssues<U, Issue<"union", "issue.invalidUnion", undefined>>,
 		TupleSchemaHasPromise<U> extends true ? true : false

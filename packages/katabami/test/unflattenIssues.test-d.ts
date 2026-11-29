@@ -1,17 +1,17 @@
 import { describe, expectTypeOf, test } from "vitest";
 import {
-	array,
 	type FlattenedIssues,
 	type FormattedIssue,
 	flattenIssues,
 	getIssueMessage,
 	type IssuesFromDecoder,
-	object,
-	string,
 	type UnflattenedIssues,
 	type UnflattenedIssuesFromDecoder,
 	unflattenIssues,
+	decoder as katabamiDecoder,
 } from "../src";
+
+const { array, object, string } = katabamiDecoder;
 
 describe("unflattenIssues", () => {
 	test("restores nested object paths from flattened issues without a generic", () => {

@@ -1,0 +1,70 @@
+import { describe, expect, test } from "vitest";
+import { encoder } from "../src";
+
+describe("encoder", () => {
+	test("string encodes a string and rejects other types", () => {
+		const encoded = encoder.string();
+
+		expect(encoded.encodeValue("Ada")).toEqual({ ok: true, value: "Ada" });
+		expect(encoded.encodeValue(1 as never).ok).toBe(false);
+		expect(encoded.encodeString("Ada")).toEqual({ ok: true, value: '"Ada"' });
+	});
+
+	test("object rebuilds fields and drops undefined", () => {
+		const user = encoder.object({
+			age: encoder.int(),
+			name: encoder.string(),
+			nickname: encoder.optional(encoder.string()),
+		});
+
+		expect(user.encodeValue({ age: 20, name: "Ada" })).toEqual({
+			ok: true,
+			value: { age: 20, name: "Ada" },
+		});
+		expect(user.encodeString({ age: 20, name: "Ada", nickname: null })).toEqual(
+			{
+				ok: true,
+				value: '{"age":20,"name":"Ada"}',
+			},
+		);
+		expect(user.encodeValue({ age: 20.5, name: "Ada" }).ok).toBe(false);
+	});
+
+	test("index and field can omit the inner encoder", () => {
+		const pair = encoder.index<[string, number]>()(0);
+		const name = encoder.field<{ name: string }>()("name");
+		const nested = encoder.at<{ person: { name: string } }>()([
+			"person",
+			"name",
+		]);
+
+		expect(pair.encodeValue(["Ada", 20])).toEqual({ ok: true, value: "Ada" });
+		expect(name.encodeValue({ name: "Ada" })).toEqual({
+			ok: true,
+			value: "Ada",
+		});
+		expect(nested.encodeValue({ person: { name: "Ada" } })).toEqual({
+			ok: true,
+			value: "Ada",
+		});
+		expect(pair.encodeValue({} as never).ok).toBe(false);
+		expect(name.encodeValue([] as never).ok).toBe(false);
+	});
+
+	test("index and field validate when an inner encoder is given", () => {
+		const first = encoder.index<[string, number]>()(0, encoder.string());
+		const age = encoder.field<{ age: number }>()("age", encoder.int());
+
+		expect(first.encodeValue(["Ada", 20])).toEqual({ ok: true, value: "Ada" });
+		expect(first.encodeValue([1, 20] as never).ok).toBe(false);
+		expect(age.encodeValue({ age: 20 })).toEqual({ ok: true, value: 20 });
+		expect(age.encodeValue({ age: 20.5 }).ok).toBe(false);
+	});
+
+	test("map transforms the encoded value", () => {
+		const upper = encoder.string().map((value) => value.toUpperCase());
+
+		expect(upper.encodeValue("ada")).toEqual({ ok: true, value: "ADA" });
+		expect(upper.encodeString("ada")).toEqual({ ok: true, value: '"ADA"' });
+	});
+});
