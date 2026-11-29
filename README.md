@@ -325,12 +325,12 @@ if (!result.ok) {
 }
 ```
 
-`unwrapDecodeResult` returns the value, or throws `DecodeError`.
+`unwrapResult` returns the value, or throws `CodecError`.
 The second argument can be a message string or a formatter; omitted, the
-error message is `"Failed to decode"`.
+error message is `"Failed"`.
 
 ```ts
-const value = k.unwrapDecodeResult(decoder.decodeValue({ foo: { bar: "ok" } }));
+const value = k.unwrapResult(decoder.decodeValue({ foo: { bar: "ok" } }));
 ```
 
 `flattenIssues` turns that tree into Standard Schema `{ message, path }[]`.
@@ -367,7 +367,7 @@ if (!result.ok) {
 }
 ```
 
-`serializeDecodeResult` / `deserializeDecodeResult` apply that to a whole `Result`.
+`serializeResult` / `deserializeResult` apply that to a whole `Result`.
 Success is passed through; failure issues are flattened so the value is JSON-safe.
 After `JSON.parse`, pass `typeof decoder` to restore typed paths.
 
@@ -381,9 +381,9 @@ const decoder = k.decoder.object({
 });
 
 const result = decoder.decodeValue({ foo: { bar: 1 } });
-const serialized = k.serializeDecodeResult(result);
+const serialized = k.serializeResult(result);
 const parsed = JSON.parse(JSON.stringify(serialized));
-const restored = k.deserializeDecodeResult<typeof decoder>(parsed);
+const restored = k.deserializeResult<typeof decoder>(parsed);
 
 if (!restored.ok) {
 	k.getIssueMessage(restored.issues.foo?.bar)?.format();
@@ -524,7 +524,7 @@ toStandardJsonSchema(decoder)["~standard"].jsonSchema.input({
 Async `getSchema()` is not supported by `toJsonSchema`. Resolve the schema
 first, then convert.
 
-`DecoderSchema` from `getSchema()` describes accepted **input**. `map` /
+`CodecSchema` from `getSchema()` describes accepted **input**. `map` /
 `andThen` do not change that shape. Optional constraint fields (`format`,
 `pattern`, `minLength`, `minimum`, `maxItems`, …) are converted automatically.
 

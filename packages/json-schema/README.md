@@ -42,7 +42,7 @@ toStandardJsonSchema(decoder)["~standard"].jsonSchema.input({
 Async `getSchema()` is not supported by `toJsonSchema`. Resolve the schema
 first, then convert.
 
-`DecoderSchema` from `getSchema()` describes accepted **input**. `map` /
+`CodecSchema` from `getSchema()` describes accepted **input**. `map` /
 `andThen` do not change that shape. Optional constraint fields (`format`,
 `pattern`, `minLength`, `minimum`, `maxItems`, …) are converted automatically.
 

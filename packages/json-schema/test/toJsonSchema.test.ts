@@ -8,7 +8,7 @@ import {
 } from "../src";
 
 describe("toJsonSchema", () => {
-	test("accepts DecoderSchema directly", () => {
+	test("accepts CodecSchema directly", () => {
 		expect(toJsonSchema({ kind: "string" })).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 			type: "string",
@@ -329,7 +329,7 @@ describe("toJsonSchema", () => {
 			Promise.resolve(k.decoder.object({ name: k.decoder.string() })),
 		);
 
-		expect(() => toJsonSchema(decoder)).toThrow(/Async DecoderSchema/);
+		expect(() => toJsonSchema(decoder)).toThrow(/Async CodecSchema/);
 	});
 
 	test("throws for unsupported targets", () => {

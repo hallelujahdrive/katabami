@@ -4,8 +4,8 @@ import type {
 	AtDecoder,
 	Awaitable,
 	CatchFunction,
+	CodecSchema,
 	DecodeResult,
-	DecoderSchema,
 	Err,
 	FieldDecodeIssues,
 	FieldDecodeResponse,
@@ -71,77 +71,71 @@ type LiteralTypeKey<T> = `type.${T extends null
 
 type SchemaDecoder = IDecoder<unknown, Issues, boolean>;
 
-type SchemaDescriptor = () => Awaitable<DecoderSchema>;
+type SchemaDescriptor = () => Awaitable<CodecSchema>;
 
-const booleanSchema = { kind: "boolean" } as const satisfies DecoderSchema;
-const integerSchema = { kind: "integer" } as const satisfies DecoderSchema;
-const neverSchema = { kind: "never" } as const satisfies DecoderSchema;
-const numberSchema = { kind: "number" } as const satisfies DecoderSchema;
-const stringSchema = { kind: "string" } as const satisfies DecoderSchema;
-const unknownSchema = { kind: "unknown" } as const satisfies DecoderSchema;
+const booleanSchema = { kind: "boolean" } as const satisfies CodecSchema;
+const integerSchema = { kind: "integer" } as const satisfies CodecSchema;
+const neverSchema = { kind: "never" } as const satisfies CodecSchema;
+const numberSchema = { kind: "number" } as const satisfies CodecSchema;
+const stringSchema = { kind: "string" } as const satisfies CodecSchema;
+const unknownSchema = { kind: "unknown" } as const satisfies CodecSchema;
 
-const arraySchema = (
-	element: DecoderSchema,
-	minItems?: number,
-): DecoderSchema =>
+const arraySchema = (element: CodecSchema, minItems?: number): CodecSchema =>
 	minItems === undefined
 		? { element, kind: "array" }
 		: { element, kind: "array", minItems };
 
-const literalSchema = <T extends Primitive>(value: T): DecoderSchema => ({
+const literalSchema = <T extends Primitive>(value: T): CodecSchema => ({
 	kind: "literal",
 	value,
 });
 
-const fieldSchema = (key: string, schema: DecoderSchema): DecoderSchema => ({
+const fieldSchema = (key: string, schema: CodecSchema): CodecSchema => ({
 	key,
 	kind: "field",
 	schema,
 });
 
-const indexSchema = (index: number, schema: DecoderSchema): DecoderSchema => ({
+const indexSchema = (index: number, schema: CodecSchema): CodecSchema => ({
 	index,
 	kind: "index",
 	schema,
 });
 
-const mapSchema = (decoders: readonly DecoderSchema[]): DecoderSchema => ({
-	decoders,
+const mapSchema = (schemas: readonly CodecSchema[]): CodecSchema => ({
 	kind: "map",
+	schemas,
 });
 
-const nullableSchema = (schema: DecoderSchema): DecoderSchema => ({
+const nullableSchema = (schema: CodecSchema): CodecSchema => ({
 	kind: "nullable",
 	schema,
 });
 
 const objectSchema = (
-	properties: Readonly<Record<string, DecoderSchema>>,
-): DecoderSchema => ({
+	properties: Readonly<Record<string, CodecSchema>>,
+): CodecSchema => ({
 	kind: "object",
 	properties,
 });
 
-const optionalSchema = (schema: DecoderSchema): DecoderSchema => ({
+const optionalSchema = (schema: CodecSchema): CodecSchema => ({
 	kind: "optional",
 	schema,
 });
 
-const recordSchema = (
-	key: DecoderSchema,
-	value: DecoderSchema,
-): DecoderSchema => ({
+const recordSchema = (key: CodecSchema, value: CodecSchema): CodecSchema => ({
 	key,
 	kind: "record",
 	value,
 });
 
-const tupleSchema = (elements: readonly DecoderSchema[]): DecoderSchema => ({
+const tupleSchema = (elements: readonly CodecSchema[]): CodecSchema => ({
 	elements,
 	kind: "tuple",
 });
 
-const unionSchema = (variants: readonly DecoderSchema[]): DecoderSchema => ({
+const unionSchema = (variants: readonly CodecSchema[]): CodecSchema => ({
 	kind: "union",
 	variants,
 });
@@ -267,17 +261,14 @@ const recordSchemaDescriptor =
 		mapAwaitable(
 			allAwaitable([key.getSchema(), value.getSchema()]),
 			(schemas) => {
-				const [keySchema, valueSchema] = schemas as [
-					DecoderSchema,
-					DecoderSchema,
-				];
+				const [keySchema, valueSchema] = schemas as [CodecSchema, CodecSchema];
 
 				return recordSchema(keySchema, valueSchema);
 			},
 		);
 
 const staticSchemaDescriptor =
-	(schema: DecoderSchema): SchemaDescriptor =>
+	(schema: CodecSchema): SchemaDescriptor =>
 	() =>
 		schema;
 
@@ -365,7 +356,7 @@ export class Codec<
 	 */
 	public static replaceSchema<U, J extends Issues, In = unknown>(
 		decoder: Codec<U, J, boolean, In>,
-		schema: DecoderSchema,
+		schema: CodecSchema,
 	): Codec<U, J, false, In> {
 		return new Codec<U, J, false, In>(
 			decoder.decodeFunc,
@@ -2284,12 +2275,12 @@ export function record<
  * @template T The type of the decoded value.
  * @template {Issues} I The type of the issues.
  * @param {IDecoder<T, I, boolean>} decoder The decoder whose schema to replace.
- * @param {DecoderSchema} schema The accepted-value schema to use.
+ * @param {CodecSchema} schema The accepted-value schema to use.
  * @returns {IDecoder<T, I, false>} A decoder with the same decode behavior and the given schema.
  */
 export function replaceSchema<T, I extends Issues>(
 	decoder: IDecoder<T, I, boolean>,
-	schema: DecoderSchema,
+	schema: CodecSchema,
 ): IDecoder<T, I, false> {
 	if (!(decoder instanceof Codec)) {
 		throw new TypeError("Expected a Katabami Decoder");

@@ -9,7 +9,7 @@ import type {
 	UnflattenedIssuesFromFlattened,
 	UnflattenedIssuesOf,
 } from "./issue";
-import type { DecoderSchema } from "./schema";
+import type { CodecSchema } from "./schema";
 import type { StandardSchemaV1 } from "./standardSchema";
 
 /**
@@ -56,11 +56,18 @@ export type CatchFunction<T, I extends Issues, J extends Issues> = (
 ) => Result<T, J>;
 
 /**
- * The interface for the decode error.
+ * The interface for a failed codec result.
  */
-export interface DecodeErrorInterface<T extends Issues> extends Error {
+export interface CodecErrorInterface<T extends Issues> extends Error {
 	issues: T;
 }
+
+/**
+ * A decoder or encoder whose issue tree can be restored.
+ */
+export type CodecWithIssues =
+	| { encodeValue: (value: never) => DecodeResult<unknown, Issues> }
+	| Decoder<unknown, Issues, boolean>;
 
 /**
  * Decoder interface.
@@ -128,7 +135,7 @@ export interface Decoder<
 
 	/**
 	 * Returns the minimal schema describing the values this decoder accepts.
-	 * When schema resolution is async, returns Promise; otherwise returns DecoderSchema.
+	 * When schema resolution is async, returns Promise; otherwise returns CodecSchema.
 	 */
 	getSchema(): SchemaResult<S>;
 
@@ -163,20 +170,20 @@ export type DecodeResult<T, I extends Issues> = [T] extends [never]
 		: Result<T, I>;
 
 /**
- * Restores a {@link Result} from {@link SerializedDecodeResult}.
- * Pass `typeof decoder` when the flattened list has lost its source brand
- * (e.g. after `JSON.parse`).
+ * Restores a {@link Result} from {@link SerializedResult}.
+ * Pass `typeof decoder` or `typeof encoder` when the flattened list has lost
+ * its source brand (e.g. after `JSON.parse`).
  */
-export type DeserializedDecodeResult<
+export type DeserializedResult<
 	S,
-	D extends Decoder<unknown, Issues, boolean> = never,
+	D extends CodecWithIssues = never,
 > = S extends { ok: true; value: infer T }
 	? Ok<T>
 	: S extends { issues: infer F; ok: false }
 		? Err<
 				[D] extends [never]
 					? UnflattenedIssuesFromFlattened<F>
-					: UnflattenedIssuesFromDecoder<D>
+					: UnflattenedIssuesFromCodec<D>
 			>
 		: never;
 
@@ -407,13 +414,13 @@ export type SchemaAsyncOf<D extends Decoder<unknown, Issues, boolean>> =
  * The result type of a getSchema function.
  */
 export type SchemaResult<S extends boolean = false> = S extends true
-	? Promise<DecoderSchema>
-	: DecoderSchema;
+	? Promise<CodecSchema>
+	: CodecSchema;
 
 /**
  * JSON-safe {@link Result}. Failed issues are a flattened Standard Schema list.
  */
-export type SerializedDecodeResult<T, I extends Issues = Issues> =
+export type SerializedResult<T, I extends Issues = Issues> =
 	| { issues: FlattenedIssues<I>; ok: false; value?: never }
 	| { issues?: never; ok: true; value: T };
 
@@ -452,21 +459,26 @@ export type TupleSchemaHasPromise<T extends Array<Decoder<unknown>>> =
 		: true;
 
 /**
- * Restores typed issue paths from a {@link Decoder}'s issue type.
+ * Restores typed issue paths from a decoder or encoder.
  *
  * Prefer {@link unflattenIssues} without a generic when the input comes from
- * {@link flattenIssues}; pass `typeof decoder` only for untyped arrays.
+ * {@link flattenIssues}; pass `typeof decoder` or `typeof encoder` only for
+ * untyped arrays.
  *
  * @example
  * ```ts
- * type Paths = UnflattenedIssuesFromDecoder<typeof decoder>;
+ * type Paths = UnflattenedIssuesFromCodec<typeof decoder>;
  * // object({ foo: object({ bar: string() }) }) → `{ foo?: { bar?: ... } }`
  * ```
  */
-export type UnflattenedIssuesFromDecoder<
-	D extends Decoder<unknown, Issues, boolean>,
-> =
-	D extends Decoder<unknown, infer I, boolean> ? UnflattenedIssuesOf<I> : never;
+export type UnflattenedIssuesFromCodec<D extends CodecWithIssues> =
+	D extends Decoder<unknown, infer I, boolean>
+		? UnflattenedIssuesOf<I>
+		: D extends {
+					encodeValue: (value: never) => DecodeResult<unknown, infer I>;
+			  }
+			? UnflattenedIssuesOf<I>
+			: never;
 
 /**
  * The issues type of a union decoder.

@@ -1,6 +1,6 @@
 import type {
-	Decoder as IDecoder,
-	UnflattenedIssuesFromDecoder,
+	CodecWithIssues,
+	UnflattenedIssuesFromCodec,
 } from "../types/decoder";
 import type { IssueMessageKeys, TypeKeys } from "../types/format";
 import type {
@@ -175,27 +175,27 @@ export function getIssueMessage<T extends object>(
  * WeakMap entries so getIssueMessage can read the pre-formatted messages.
  *
  * {@link flattenIssues} brands the array with the source issues type, so
- * `unflattenIssues(flattened)` restores typed paths. A decoder generic is
- * still accepted for untyped arrays:
+ * `unflattenIssues(flattened)` restores typed paths. A decoder or encoder
+ * generic is still accepted for untyped arrays:
  * `unflattenIssues<typeof decoder>(flattened)`.
  *
  * Messages are already formatter output, so
  * `getIssueMessage(issues)?.message` is always `string`.
  *
- * @template D - The decoder whose issue path structure should be preserved.
+ * @template D - The decoder or encoder whose issue paths should be preserved.
  * @template T - The flattened issues array (inferred from the argument).
  * @param {T} flattened - The flattened issues.
  * @returns The reconstructed issues tree.
  */
 export function unflattenIssues<
-	D extends IDecoder<unknown, Issues, boolean> = never,
+	D extends CodecWithIssues = never,
 	T extends ReadonlyArray<StandardSchemaV1.Issue> =
 		ReadonlyArray<StandardSchemaV1.Issue>,
 >(
 	flattened: T,
 ): [D] extends [never]
 	? UnflattenedIssuesFromFlattened<T>
-	: UnflattenedIssuesFromDecoder<D> {
+	: UnflattenedIssuesFromCodec<D> {
 	const normalized = flattened.map((issue) => ({
 		message: issue.message,
 		path: normalizeIssuePath(issue.path),
@@ -203,7 +203,7 @@ export function unflattenIssues<
 
 	return buildIssuesAt(normalized, 0) as [D] extends [never]
 		? UnflattenedIssuesFromFlattened<T>
-		: UnflattenedIssuesFromDecoder<D>;
+		: UnflattenedIssuesFromCodec<D>;
 }
 
 function assignIssueChildren(

@@ -141,7 +141,7 @@ export const date = () =>
 ## Documentation
 
 Full decoder list, `flattenIssues` / `unflattenIssues`,
-`serializeDecodeResult` / `deserializeDecodeResult`, `unwrapDecodeResult`,
+`serializeResult` / `deserializeResult`, `unwrapResult`,
 Standard Schema, JSON Schema, i18next usage, and `replaceSchema`:
 
 https://github.com/hallelujahdrive/katabami

@@ -6,7 +6,7 @@ import {
 	getIssueMessage,
 	type IssuesFromDecoder,
 	type UnflattenedIssues,
-	type UnflattenedIssuesFromDecoder,
+	type UnflattenedIssuesFromCodec,
 	unflattenIssues,
 	decoder as katabamiDecoder,
 } from "../src";
@@ -86,7 +86,7 @@ describe("unflattenIssues", () => {
 			string | undefined
 		>();
 
-		type Paths = UnflattenedIssuesFromDecoder<typeof decoder>;
+		type Paths = UnflattenedIssuesFromCodec<typeof decoder>;
 		expectTypeOf<Paths>().toExtend<{
 			readonly foo?: {
 				readonly bar?: unknown;
@@ -108,7 +108,7 @@ describe("unflattenIssues", () => {
 
 		const issues:
 			| IssuesFromDecoder<typeof decoder>
-			| UnflattenedIssuesFromDecoder<typeof decoder> = restored;
+			| UnflattenedIssuesFromCodec<typeof decoder> = restored;
 
 		expectTypeOf(getIssueMessage(issues)?.type).toExtend<
 			"formatted" | "object" | undefined

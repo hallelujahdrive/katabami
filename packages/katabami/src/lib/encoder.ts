@@ -33,7 +33,7 @@ import type {
 import type { IssueMessageKeys, TypeKeys } from "../types/format";
 import type { Issue, Issues } from "../types/issue";
 import type { Primitive } from "../types/primitive";
-import type { DecoderSchema } from "../types/schema";
+import type { CodecSchema } from "../types/schema";
 import { isRecord } from "../utils";
 import { Codec } from "./decoder";
 import {
@@ -76,7 +76,7 @@ const typeOf = (value: unknown): TypeKeys => {
 	return `type.${typeof value}`;
 };
 
-const unknownSchema = { kind: "unknown" } as const satisfies DecoderSchema;
+const unknownSchema = { kind: "unknown" } as const satisfies CodecSchema;
 
 const passthroughField = <K extends string>(key: K) =>
 	new Codec(

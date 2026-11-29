@@ -1,20 +1,21 @@
 import { describe, expectTypeOf, test } from "vitest";
 import {
-	deserializeDecodeResult,
+	deserializeResult,
 	type FlattenedIssues,
 	type FormattedIssue,
 	type Formatter,
 	getIssueMessage,
-	serializeDecodeResult,
+	serializeResult,
 	type UnflattenedIssues,
-	type UnflattenedIssuesFromDecoder,
-	unwrapDecodeResult,
+	type UnflattenedIssuesFromCodec,
+	unwrapResult,
 	decoder as katabamiDecoder,
+	encoder,
 } from "../src";
 
 const { object, string } = katabamiDecoder;
 
-describe("serializeDecodeResult", () => {
+describe("serializeResult", () => {
 	test("flattens failed issues and restores typed paths without a generic", () => {
 		const decoder = object({
 			foo: object({
@@ -26,13 +27,13 @@ describe("serializeDecodeResult", () => {
 
 		if (result.ok) return;
 
-		const serialized = serializeDecodeResult(result);
+		const serialized = serializeResult(result);
 
 		expectTypeOf(serialized.issues).toEqualTypeOf<
 			FlattenedIssues<typeof result.issues>
 		>();
 
-		const restored = deserializeDecodeResult(serialized);
+		const restored = deserializeResult(serialized);
 
 		expectTypeOf(restored.ok).toEqualTypeOf<false>();
 		expectTypeOf(getIssueMessage(restored.issues)).toEqualTypeOf<
@@ -50,8 +51,8 @@ describe("serializeDecodeResult", () => {
 		const result = decoder.decodeValue({ foo: "bar" });
 		if (!result.ok) return;
 
-		const serialized = serializeDecodeResult(result);
-		const restored = deserializeDecodeResult(serialized);
+		const serialized = serializeResult(result);
+		const restored = deserializeResult(serialized);
 
 		if (!restored.ok) return;
 
@@ -69,48 +70,59 @@ describe("serializeDecodeResult", () => {
 
 		if (result.ok) return;
 
-		const parsed = JSON.parse(
-			JSON.stringify(serializeDecodeResult(result)),
-		) as {
+		const parsed = JSON.parse(JSON.stringify(serializeResult(result))) as {
 			issues: { message: string; path?: ReadonlyArray<string> }[];
 			ok: false;
 		};
 
-		const restored = deserializeDecodeResult(parsed);
+		const restored = deserializeResult(parsed);
 
 		if (restored.ok) return;
 
 		expectTypeOf(restored.issues).toEqualTypeOf<UnflattenedIssues>();
 
-		const typed = deserializeDecodeResult<typeof decoder>(parsed);
+		const typed = deserializeResult<typeof decoder>(parsed);
 
 		if (typed.ok) return;
 
 		expectTypeOf(typed.issues).toEqualTypeOf<
-			UnflattenedIssuesFromDecoder<typeof decoder>
+			UnflattenedIssuesFromCodec<typeof decoder>
 		>();
 		expectTypeOf(getIssueMessage(typed.issues.foo?.bar)).toEqualTypeOf<
 			FormattedIssue | undefined
 		>();
+
+		const encoded = encoder.object({
+			foo: encoder.object({
+				bar: encoder.string(),
+			}),
+		});
+		const fromEncoder = deserializeResult<typeof encoded>(parsed);
+
+		if (fromEncoder.ok) return;
+
+		expectTypeOf(fromEncoder.issues).toEqualTypeOf<
+			UnflattenedIssuesFromCodec<typeof encoded>
+		>();
 	});
 });
 
-describe("unwrapDecodeResult", () => {
+describe("unwrapResult", () => {
 	test("returns the decoded value type", () => {
 		const decoder = object({
 			foo: string(),
 		});
 		const result = decoder.decodeValue({ foo: "bar" });
 
-		expectTypeOf(unwrapDecodeResult(result)).toEqualTypeOf<{ foo: string }>();
+		expectTypeOf(unwrapResult(result)).toEqualTypeOf<{ foo: string }>();
 
 		if (!result.ok) return;
 
-		expectTypeOf(unwrapDecodeResult(result)).toEqualTypeOf<{ foo: string }>();
-		expectTypeOf(unwrapDecodeResult(result, "Failed")).toEqualTypeOf<{
+		expectTypeOf(unwrapResult(result)).toEqualTypeOf<{ foo: string }>();
+		expectTypeOf(unwrapResult(result, "Failed")).toEqualTypeOf<{
 			foo: string;
 		}>();
-		expectTypeOf<Parameters<typeof unwrapDecodeResult>[1]>().toEqualTypeOf<
+		expectTypeOf<Parameters<typeof unwrapResult>[1]>().toEqualTypeOf<
 			Formatter | string | undefined
 		>();
 	});

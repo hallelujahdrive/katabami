@@ -116,7 +116,8 @@ describe("getSchema", () => {
 		);
 
 		expect(decoder.getSchema()).toEqual({
-			decoders: [
+			kind: "map",
+			schemas: [
 				{
 					key: "name",
 					kind: "field",
@@ -128,7 +129,6 @@ describe("getSchema", () => {
 					schema: { kind: "integer" },
 				},
 			],
-			kind: "map",
 		});
 	});
 

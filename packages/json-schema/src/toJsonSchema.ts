@@ -1,4 +1,4 @@
-import type { Decoder, DecoderSchema, Issues } from "katabami";
+import type { CodecSchema, Decoder, Issues } from "katabami";
 import { convertSchema } from "./convert";
 import {
 	type JsonSchema,
@@ -10,7 +10,7 @@ import type { StandardJSONSchemaV1 } from "./types/standardJsonSchema";
 
 type AnyDecoder = Decoder<unknown, Issues, boolean>;
 
-const isDecoderSchema = (value: unknown): value is DecoderSchema =>
+const isCodecSchema = (value: unknown): value is CodecSchema =>
 	typeof value === "object" &&
 	value !== null &&
 	"kind" in value &&
@@ -22,20 +22,20 @@ const isDecoder = (value: unknown): value is AnyDecoder =>
 	"getSchema" in value &&
 	typeof (value as { getSchema: unknown }).getSchema === "function";
 
-const resolveSchema = (input: AnyDecoder | DecoderSchema): DecoderSchema => {
-	if (isDecoderSchema(input) && !isDecoder(input)) {
+const resolveSchema = (input: AnyDecoder | CodecSchema): CodecSchema => {
+	if (isCodecSchema(input) && !isDecoder(input)) {
 		return input;
 	}
 
 	if (!isDecoder(input)) {
-		throw new TypeError("Expected a Katabami Decoder or DecoderSchema");
+		throw new TypeError("Expected a Katabami Decoder or CodecSchema");
 	}
 
 	const schema = input.getSchema();
 
 	if (schema instanceof Promise) {
 		throw new Error(
-			"Async DecoderSchema is not supported by toJsonSchema; resolve getSchema() first",
+			"Async CodecSchema is not supported by toJsonSchema; resolve getSchema() first",
 		);
 	}
 
@@ -74,14 +74,14 @@ const withSchemaUri = (
 };
 
 /**
- * Converts a Katabami decoder or {@link DecoderSchema} to JSON Schema.
+ * Converts a Katabami decoder or {@link CodecSchema} to JSON Schema.
  *
- * @param {AnyDecoder | DecoderSchema} input - A decoder or its accepted-value schema.
+ * @param {AnyDecoder | CodecSchema} input - A decoder or its accepted-value schema.
  * @param {StandardJSONSchemaV1.Options | ToJsonSchemaOptions} options - Conversion options. Defaults to `draft-2020-12`.
  * @returns {JsonSchema} The JSON Schema.
  */
 export function toJsonSchema(
-	input: AnyDecoder | DecoderSchema,
+	input: AnyDecoder | CodecSchema,
 	options: StandardJSONSchemaV1.Options | ToJsonSchemaOptions = {},
 ): JsonSchema {
 	const target = assertSupportedTarget(options.target ?? "draft-2020-12");

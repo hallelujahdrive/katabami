@@ -1,10 +1,10 @@
 import type { Primitive } from "./primitive";
 
 /**
- * A decoder that accepts arrays.
+ * A codec that accepts arrays.
  */
-export type ArrayDecoderSchema = {
-	readonly element: DecoderSchema;
+export type ArrayCodecSchema = {
+	readonly element: CodecSchema;
 	readonly kind: "array";
 	readonly maxItems?: number;
 	readonly minItems?: number;
@@ -12,58 +12,58 @@ export type ArrayDecoderSchema = {
 };
 
 /**
- * A decoder that accepts booleans.
+ * A codec that accepts booleans.
  */
-export type BooleanDecoderSchema = {
+export type BooleanCodecSchema = {
 	readonly kind: "boolean";
 };
 
 /**
- * Minimal schema describing the values a decoder accepts.
+ * Minimal schema describing the values a codec accepts.
  * Intended for plugins (e.g. JSON Schema generation).
  * Optional constraint fields (`format`, `minimum`, …) are input restrictions.
  */
-export type DecoderSchema =
-	| ArrayDecoderSchema
-	| BooleanDecoderSchema
-	| FieldDecoderSchema
-	| IndexDecoderSchema
-	| IntegerDecoderSchema
-	| LiteralDecoderSchema
-	| MapDecoderSchema
-	| NeverDecoderSchema
-	| NullableDecoderSchema
-	| NumberDecoderSchema
-	| ObjectDecoderSchema
-	| OptionalDecoderSchema
-	| RecordDecoderSchema
-	| StringDecoderSchema
-	| TupleDecoderSchema
-	| UnionDecoderSchema
-	| UnknownDecoderSchema;
+export type CodecSchema =
+	| ArrayCodecSchema
+	| BooleanCodecSchema
+	| FieldCodecSchema
+	| IndexCodecSchema
+	| IntegerCodecSchema
+	| LiteralCodecSchema
+	| MapCodecSchema
+	| NeverCodecSchema
+	| NullableCodecSchema
+	| NumberCodecSchema
+	| ObjectCodecSchema
+	| OptionalCodecSchema
+	| RecordCodecSchema
+	| StringCodecSchema
+	| TupleCodecSchema
+	| UnionCodecSchema
+	| UnknownCodecSchema;
 
 /**
- * A decoder that extracts a field from an object.
+ * A codec that extracts a field from an object.
  */
-export type FieldDecoderSchema = {
+export type FieldCodecSchema = {
 	readonly key: string;
 	readonly kind: "field";
-	readonly schema: DecoderSchema;
+	readonly schema: CodecSchema;
 };
 
 /**
- * A decoder that extracts an index from an array.
+ * A codec that extracts an index from an array.
  */
-export type IndexDecoderSchema = {
+export type IndexCodecSchema = {
 	readonly index: number;
 	readonly kind: "index";
-	readonly schema: DecoderSchema;
+	readonly schema: CodecSchema;
 };
 
 /**
- * A decoder that accepts integers.
+ * A codec that accepts integers.
  */
-export type IntegerDecoderSchema = {
+export type IntegerCodecSchema = {
 	readonly exclusiveMaximum?: number;
 	readonly exclusiveMinimum?: number;
 	readonly kind: "integer";
@@ -73,40 +73,40 @@ export type IntegerDecoderSchema = {
 };
 
 /**
- * A decoder that accepts a single literal value.
+ * A codec that accepts a single literal value.
  */
-export type LiteralDecoderSchema = {
+export type LiteralCodecSchema = {
 	readonly kind: "literal";
 	readonly value: Primitive;
 };
 
 /**
- * A decoder composed from multiple decoders via map.
+ * A codec composed from multiple codecs via map.
  */
-export type MapDecoderSchema = {
-	readonly decoders: readonly DecoderSchema[];
+export type MapCodecSchema = {
 	readonly kind: "map";
+	readonly schemas: readonly CodecSchema[];
 };
 
 /**
- * A decoder that accepts no value.
+ * A codec that accepts no value.
  */
-export type NeverDecoderSchema = {
+export type NeverCodecSchema = {
 	readonly kind: "never";
 };
 
 /**
- * A decoder that accepts the inner schema or null.
+ * A codec that accepts the inner schema or null.
  */
-export type NullableDecoderSchema = {
+export type NullableCodecSchema = {
 	readonly kind: "nullable";
-	readonly schema: DecoderSchema;
+	readonly schema: CodecSchema;
 };
 
 /**
- * A decoder that accepts numbers.
+ * A codec that accepts numbers.
  */
-export type NumberDecoderSchema = {
+export type NumberCodecSchema = {
 	readonly exclusiveMaximum?: number;
 	readonly exclusiveMinimum?: number;
 	readonly kind: "number";
@@ -116,34 +116,34 @@ export type NumberDecoderSchema = {
 };
 
 /**
- * A decoder that accepts objects with the given property decoders.
+ * A codec that accepts objects with the given property codecs.
  */
-export type ObjectDecoderSchema = {
+export type ObjectCodecSchema = {
 	readonly kind: "object";
-	readonly properties: Readonly<Record<string, DecoderSchema>>;
+	readonly properties: Readonly<Record<string, CodecSchema>>;
 };
 
 /**
- * A decoder that accepts the inner schema or null/undefined.
+ * A codec that accepts the inner schema or null/undefined.
  */
-export type OptionalDecoderSchema = {
+export type OptionalCodecSchema = {
 	readonly kind: "optional";
-	readonly schema: DecoderSchema;
+	readonly schema: CodecSchema;
 };
 
 /**
- * A decoder that accepts records with keys and values of the given schemas.
+ * A codec that accepts records with keys and values of the given schemas.
  */
-export type RecordDecoderSchema = {
-	readonly key: DecoderSchema;
+export type RecordCodecSchema = {
+	readonly key: CodecSchema;
 	readonly kind: "record";
-	readonly value: DecoderSchema;
+	readonly value: CodecSchema;
 };
 
 /**
- * A decoder that accepts strings.
+ * A codec that accepts strings.
  */
-export type StringDecoderSchema = {
+export type StringCodecSchema = {
 	readonly format?: string;
 	readonly kind: "string";
 	readonly maxLength?: number;
@@ -152,24 +152,24 @@ export type StringDecoderSchema = {
 };
 
 /**
- * A decoder that accepts fixed-length arrays.
+ * A codec that accepts fixed-length arrays.
  */
-export type TupleDecoderSchema = {
-	readonly elements: readonly DecoderSchema[];
+export type TupleCodecSchema = {
+	readonly elements: readonly CodecSchema[];
 	readonly kind: "tuple";
 };
 
 /**
- * A decoder that accepts any of the given variants.
+ * A codec that accepts any of the given variants.
  */
-export type UnionDecoderSchema = {
+export type UnionCodecSchema = {
 	readonly kind: "union";
-	readonly variants: readonly DecoderSchema[];
+	readonly variants: readonly CodecSchema[];
 };
 
 /**
- * A decoder that accepts any value.
+ * A codec that accepts any value.
  */
-export type UnknownDecoderSchema = {
+export type UnknownCodecSchema = {
 	readonly kind: "unknown";
 };
