@@ -15,9 +15,17 @@
 			"import": "./dist/index.js",
 			"types": "./dist/index.d.ts"
 		},
+		"./decoder": {
+			"import": "./dist/decoder.js",
+			"types": "./dist/decoder.d.ts"
+		},
 		"./dev": {
 			"import": "./dist/dev.js",
 			"types": "./dist/dev.d.ts"
+		},
+		"./encoder": {
+			"import": "./dist/encoder.js",
+			"types": "./dist/encoder.d.ts"
 		}
 	},
 	"files": [

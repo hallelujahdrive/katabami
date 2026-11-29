@@ -80,6 +80,18 @@ encoded.encodeString({ age: 20, name: "Ada" });
 // { ok: true, value: '{"age":20,"name":"Ada"}' }
 ```
 
+Decoder and encoder can also be imported on their own. Types come from the same path:
+
+```ts
+import * as d from "katabami/decoder";
+import * as e from "katabami/encoder";
+
+const name: d.Decoder<string> = d.string();
+type Name = d.Infer<typeof name>;
+
+const encodedName: e.Encoder<string> = e.string();
+```
+
 ## Issues
 
 Decode failures keep a nested issue tree you can read like the input:

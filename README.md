@@ -153,6 +153,19 @@ if (result.ok) {
 user.decodeString('{"age":20,"name":"Ada"}');
 ```
 
+The same decoder and encoder APIs, including their types, can be imported from subpaths:
+
+```ts
+import * as d from "katabami/decoder";
+import * as e from "katabami/encoder";
+
+const name: d.Decoder<string> = d.string();
+type Name = d.Infer<typeof name>;
+
+const encodedName: e.Encoder<string> = e.string();
+encodedName.encodeValue("Ada");
+```
+
 ## Decoders
 
 ### Primitives
