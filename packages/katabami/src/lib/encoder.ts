@@ -1,4 +1,9 @@
 import type {
+	Decoder,
+	IssuesFromDecoder,
+	SchemaAsyncOf,
+} from "../types/decoder";
+import type {
 	ArrayEncodeIssues,
 	ArrayEncodeResponse,
 	Encoder,
@@ -153,6 +158,11 @@ type AtShapeKey<In, Out> =
 			: never
 		: never;
 
+type EncoderWithOutput<
+	E extends Encoder<unknown, unknown, Issues, boolean>,
+	Out,
+> = [EncoderOutput<E>] extends [Out] ? E : Encoder<EncoderInput<E>, Out>;
+
 type FieldSelector<In> = {
 	<const K extends string>(
 		key: K,
@@ -182,7 +192,7 @@ type FieldShapeKey<In extends Record<string, unknown>, Out> = {
 	[K in keyof In & string]: [FieldValue<In, K>] extends [Out] ? K : never;
 }[keyof In & string];
 
-type IndexSelector<In extends readonly unknown[]> = {
+type IndexSelector<In> = {
 	<const N extends number>(
 		index: N,
 	): Encoder<In, IndexValue<In, N>, IndexContainerIssues<N>>;
@@ -257,11 +267,14 @@ type ObjectOutput<In extends Record<string, unknown>, Out> = {
 	[K in keyof In]: unknown;
 } & Record<Exclude<keyof Out, keyof In>, never>;
 
-type ObjectShape<
-	In extends Record<string, unknown>,
-	Out extends ObjectOutput<In, Out>,
-> = {
-	[K in keyof In]-?: Encoder<In[K], Out[K], Issues, boolean>;
+type ObjectOutputFor<In, Out> = unknown extends In
+	? Record<string, unknown>
+	: [In] extends [Record<string, unknown>]
+		? ObjectOutput<In, Out>
+		: never;
+
+type ObjectShape<In extends Record<string, unknown>, Out> = {
+	[K in keyof In]-?: Encoder<In[K], Out[K & keyof Out], Issues, boolean>;
 };
 
 type PrependPath<Head extends string, Rest> = Rest extends readonly string[]
@@ -327,6 +340,7 @@ const buildAt = (
  * Encodes a nested field.
  * Call `at<Input>()(keys)` to keep the input type.
  * Pass `at<Input, Output>(keys, encoder)` when those types are already declared.
+ * `Input` may be `unknown` when the value is not yet checked.
  * Omit the inner encoder to return the value at that path without validating it.
  */
 export function at<const In>(): AtSelector<In>;
@@ -345,8 +359,19 @@ export function at<
 	FieldEncodeIssues<E, string>,
 	SchemaAsyncOfEncoder<E>
 >;
-export function at<const In, const Out>(
-	...args: AtShapeArgs<In, Out>
+export function at<
+	const In,
+	const Out,
+	E extends Encoder<unknown, unknown, Issues, boolean> = Encoder<
+		unknown,
+		unknown,
+		Issues,
+		boolean
+	>,
+>(
+	...args: unknown extends In
+		? [keys: readonly string[], encoder: EncoderWithOutput<E, Out>]
+		: AtShapeArgs<In, Out>
 ): Encoder<In, Out>;
 export function at<const In, const Out>(
 	keys: AtShapeKey<In, Out>,
@@ -394,6 +419,7 @@ export function failed<
  * Encodes one field of an object.
  * Call `field<Input>()(key)` to keep the input type.
  * Pass `field<Input, Output>(key, encoder)` when those types are already declared.
+ * `Input` may be `unknown` when the value is not yet checked.
  * Omit the inner encoder to return the field value without validating it.
  */
 export function field<const In>(): FieldSelector<In>;
@@ -412,8 +438,21 @@ export function field<
 	FieldEncodeIssues<E, K>,
 	SchemaAsyncOfEncoder<E>
 >;
-export function field<const In extends Record<string, unknown>, const Out>(
-	...args: FieldShapeArgs<In, Out>
+export function field<
+	const In,
+	const Out,
+	E extends Encoder<unknown, unknown, Issues, boolean> = Encoder<
+		unknown,
+		unknown,
+		Issues,
+		boolean
+	>,
+>(
+	...args: unknown extends In
+		? [key: string, encoder: EncoderWithOutput<E, Out>]
+		: [In] extends [Record<string, unknown>]
+			? FieldShapeArgs<In, Out>
+			: never
 ): Encoder<In, Out>;
 export function field<const In extends Record<string, unknown>, const Out>(
 	key: FieldShapeKey<In, Out>,
@@ -433,12 +472,30 @@ export function field(
 }
 
 /**
+ * Returns an encoder that accepts unknown input and checks it with a decoder.
+ */
+export function from<D extends Decoder<unknown, Issues, boolean>>(
+	decoder: D,
+): Encoder<
+	unknown,
+	D extends Decoder<infer Out, Issues, boolean> ? Out : never,
+	IssuesFromDecoder<D>,
+	SchemaAsyncOf<D>
+> {
+	return asEncoder(decoder);
+}
+
+/**
  * Encodes one index of an array.
  * Call `index<Input>()(index)` to keep the input type.
  * Pass `index<Input, Output>(index, encoder)` when those types are already declared.
+ * `Input` may be `unknown` when the value is not yet checked.
  * Omit the inner encoder to return the element without validating it.
  */
 export function index<const In extends readonly unknown[]>(): IndexSelector<In>;
+export function index<const In>(): unknown extends In
+	? IndexSelector<unknown>
+	: never;
 export function index<const N extends number>(
 	index: N,
 ): Encoder<readonly unknown[], unknown, IndexContainerIssues<N>>;
@@ -454,8 +511,21 @@ export function index<
 	IndexEncodeIssues<E, N>,
 	SchemaAsyncOfEncoder<E>
 >;
-export function index<const In extends readonly unknown[], const Out>(
-	...args: IndexShapeArgs<In, Out>
+export function index<
+	const In,
+	const Out,
+	E extends Encoder<unknown, unknown, Issues, boolean> = Encoder<
+		unknown,
+		unknown,
+		Issues,
+		boolean
+	>,
+>(
+	...args: unknown extends In
+		? [index: number, encoder: EncoderWithOutput<E, Out>]
+		: [In] extends [readonly unknown[]]
+			? IndexShapeArgs<In, Out>
+			: never
 ): Encoder<In, Out>;
 export function index<const In extends readonly unknown[], const Out>(
 	index: IndexShapeKey<In, Out>,
@@ -559,15 +629,25 @@ export function number(): Encoder<
  * Encodes an object. Each field encoder reads that field of the input.
  * Pass `object<Input, Output>(encoders)` when those types are already declared.
  * Each field encoder must accept that input field and produce that output field.
+ * `Input` may be `unknown` when the value is not yet checked. Field encoders
+ * are then checked by output only.
  */
 export function object<
 	T extends Record<string, unknown>,
 	U extends ObjectEncoders<T>,
 >(encoders: U): ObjectEncoder<U>;
 export function object<
-	const In extends Record<string, unknown>,
-	const Out extends ObjectOutput<In, Out>,
->(encoders: ObjectShape<In, Out>): Encoder<In, Out>;
+	const In,
+	const Out extends ObjectOutputFor<In, Out>,
+	const U extends Record<string, Encoder<unknown, unknown, Issues, boolean>> =
+		Record<string, Encoder<unknown, unknown, Issues, boolean>>,
+>(
+	encoders: unknown extends In
+		? { [K in keyof Out]: EncoderWithOutput<U[K & keyof U], Out[K]> }
+		: [In] extends [Record<string, unknown>]
+			? ObjectShape<In, Out>
+			: never,
+): Encoder<In, Out>;
 export function object(
 	encoders: Record<string, Encoder<unknown, unknown, Issues, boolean>>,
 ) {

@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, test } from "vitest";
-import { type Infer, encoder } from "../src";
+import { type Infer, decoder, encoder } from "../src";
 
 describe("Encoder", () => {
 	test("string input and output are string", () => {
@@ -147,5 +147,78 @@ describe("Encoder", () => {
 		expectTypeOf<
 			Parameters<typeof length.encodeValue>[0]
 		>().toEqualTypeOf<string>();
+	});
+
+	test("from accepts unknown and returns the decoder output", () => {
+		const decoded = decoder.string();
+		const encoded = encoder.from(decoded);
+		const lazyDecoded = decoder.lazy(async () => decoder.string());
+		const lazyEncoded = encoder.from(lazyDecoded);
+
+		expectTypeOf<Infer<typeof encoded>>().toEqualTypeOf<
+			Infer<typeof decoded>
+		>();
+		expectTypeOf<
+			Parameters<typeof encoded.encodeValue>[0]
+		>().toEqualTypeOf<unknown>();
+		expectTypeOf(encoded.getSchema()).toEqualTypeOf(decoded.getSchema());
+		expectTypeOf<Infer<typeof lazyEncoded>>().toEqualTypeOf<
+			Infer<typeof lazyDecoded>
+		>();
+		expectTypeOf(lazyEncoded.getSchema()).toEqualTypeOf(
+			lazyDecoded.getSchema(),
+		);
+	});
+
+	test("unknown input accepts any value and checks the output", () => {
+		const user = encoder.object<unknown, { name: string }>({
+			name: encoder.string(),
+		});
+		const name = encoder.field<unknown, string>("name", encoder.string());
+		const first = encoder.index<unknown, string>(0, encoder.string());
+		const nested = encoder.at<unknown, string>(
+			["person", "name"],
+			encoder.string(),
+		);
+		const curried = encoder.index<unknown>()(0, encoder.string());
+
+		expectTypeOf<
+			Parameters<typeof user.encodeValue>[0]
+		>().toEqualTypeOf<unknown>();
+		expectTypeOf<Infer<typeof user>>().toEqualTypeOf<{ name: string }>();
+		expectTypeOf<
+			Parameters<typeof name.encodeValue>[0]
+		>().toEqualTypeOf<unknown>();
+		expectTypeOf<Infer<typeof name>>().toEqualTypeOf<string>();
+		expectTypeOf<
+			Parameters<typeof first.encodeValue>[0]
+		>().toEqualTypeOf<unknown>();
+		expectTypeOf<Infer<typeof first>>().toEqualTypeOf<string>();
+		expectTypeOf<Infer<typeof nested>>().toEqualTypeOf<string>();
+		expectTypeOf<Infer<typeof curried>>().toEqualTypeOf<string>();
+
+		encoder.object<unknown, { name: string }>({
+			// @ts-expect-error int encoder outputs number, not string
+			name: encoder.int(),
+		});
+		// @ts-expect-error int encoder outputs number, not string
+		encoder.index<unknown, string>(0, encoder.int());
+		// @ts-expect-error an unknown element is not known to be a string
+		encoder.index<unknown, string>(0);
+		// @ts-expect-error an unknown field is not known to be a string
+		encoder.field<unknown, string>("name");
+		encoder.object<
+			string,
+			// @ts-expect-error string is not an object input
+			{ name: string }
+		>({
+			name: encoder.string(),
+		});
+
+		const generic = <T extends { name: string }>() =>
+			// @ts-expect-error int encoder does not accept the string field
+			encoder.field<T, number>("name", encoder.int());
+
+		return generic;
 	});
 });

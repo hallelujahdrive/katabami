@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { encoder } from "../src";
+import { decoder, encoder } from "../src";
 
 describe("encoder", () => {
 	test("string encodes a string and rejects other types", () => {
@@ -28,6 +28,23 @@ describe("encoder", () => {
 			},
 		);
 		expect(user.encodeValue({ age: 20.5, name: "Ada" }).ok).toBe(false);
+	});
+
+	test("unknown input is checked by the output encoders", () => {
+		const user = encoder.object<unknown, { name: string }>({
+			name: encoder.string(),
+		});
+		const first = encoder.index<unknown, string>(0, encoder.string());
+
+		expect(user.encodeValue({ name: "Ada" })).toEqual({
+			ok: true,
+			value: { name: "Ada" },
+		});
+		expect(user.encodeValue({ name: 1 }).ok).toBe(false);
+		expect(user.encodeValue("Ada").ok).toBe(false);
+		expect(first.encodeValue(["Ada"])).toEqual({ ok: true, value: "Ada" });
+		expect(first.encodeValue([1]).ok).toBe(false);
+		expect(first.encodeValue("Ada").ok).toBe(false);
 	});
 
 	test("index and field can omit the inner encoder", () => {
@@ -103,5 +120,19 @@ describe("encoder", () => {
 
 		expect(upper.encodeValue("ada")).toEqual({ ok: true, value: "ADA" });
 		expect(upper.encodeString("ada")).toEqual({ ok: true, value: '"ADA"' });
+	});
+
+	test("from checks unknown input with a decoder", async () => {
+		const name = encoder.from(decoder.string());
+		const lazyName = encoder.from(decoder.lazy(async () => decoder.string()));
+
+		expect(name.encodeValue("Ada")).toEqual({ ok: true, value: "Ada" });
+		expect(name.encodeValue(1).ok).toBe(false);
+		expect(name.encodeString("Ada")).toEqual({ ok: true, value: '"Ada"' });
+		expect(name.getSchema()).toEqual({ kind: "string" });
+		await expect(lazyName.encodeValue("Ada")).resolves.toEqual({
+			ok: true,
+			value: "Ada",
+		});
 	});
 });

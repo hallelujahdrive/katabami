@@ -7,6 +7,7 @@ export {
 	boolean,
 	failed,
 	field,
+	from,
 	index,
 	int,
 	lazy,
