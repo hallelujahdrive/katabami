@@ -20,6 +20,7 @@ describe("createIssues", () => {
 
 	test("IssueMessageKeys is the built-in issue.* union", () => {
 		expectTypeOf<"issue.failedToDecode">().toExtend<IssueMessageKeys>();
+		expectTypeOf<"issue.failedToEncode">().toExtend<IssueMessageKeys>();
 		expectTypeOf<"issue.unexpectedType">().toExtend<IssueMessageKeys>();
 		expectTypeOf<"type.string">().not.toExtend<IssueMessageKeys>();
 	});

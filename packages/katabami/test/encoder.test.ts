@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { decoder, encoder } from "../src";
+import { decoder, encoder, getIssueMessage } from "../src";
 
 describe("encoder", () => {
 	test("string encodes a string and rejects other types", () => {
@@ -8,6 +8,23 @@ describe("encoder", () => {
 		expect(encoded.encodeValue("Ada")).toEqual({ ok: true, value: "Ada" });
 		expect(encoded.encodeValue(1 as never).ok).toBe(false);
 		expect(encoded.encodeString("Ada")).toEqual({ ok: true, value: '"Ada"' });
+	});
+
+	test("encodeString reports failedToEncode when serialization fails", () => {
+		const missing = encoder.succeed(undefined).encodeString(null);
+		const circular: { self?: unknown } = {};
+		circular.self = circular;
+		const thrown = encoder.succeed(circular).encodeString(null);
+
+		expect(missing.ok).toBe(false);
+		expect(thrown.ok).toBe(false);
+		if (missing.ok || thrown.ok) return;
+
+		expect(getIssueMessage(missing.issues)?.message).toBe(
+			"issue.failedToEncode",
+		);
+		expect(getIssueMessage(missing.issues)?.format()).toBe("Failed to encode.");
+		expect(getIssueMessage(thrown.issues)?.format()).toBe("Failed to encode.");
 	});
 
 	test("object rebuilds fields and drops undefined", () => {

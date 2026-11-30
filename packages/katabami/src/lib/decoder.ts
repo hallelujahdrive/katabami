@@ -494,7 +494,7 @@ export class Codec<
 					return {
 						issues: createIssues(
 							"serializeJson",
-							"issue.failedToDecode",
+							"issue.failedToEncode",
 						) as MergeIssues<
 							I,
 							Issues<"serializeJson", Issue<"serializeJson", never>>
@@ -508,7 +508,7 @@ export class Codec<
 				return {
 					issues: createIssues(
 						"serializeJson",
-						"issue.failedToDecode",
+						"issue.failedToEncode",
 					) as MergeIssues<
 						I,
 						Issues<"serializeJson", Issue<"serializeJson", never>>
