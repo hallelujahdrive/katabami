@@ -61,6 +61,43 @@ describe("encoder", () => {
 		expect(age.encodeValue({ age: 20.5 }).ok).toBe(false);
 	});
 
+	test("field, index, and at follow a declared input and output", () => {
+		const age = encoder.field<{ age: number; name: string }, string>(
+			"age",
+			encoder.int().map((value) => value.toString()),
+		);
+		const first = encoder.index<[string, number], string>(0, encoder.string());
+		const nested = encoder.at<{ person: { name: string } }, string>(
+			["person", "name"],
+			encoder.string(),
+		);
+
+		expect(age.encodeValue({ age: 20, name: "Ada" })).toEqual({
+			ok: true,
+			value: "20",
+		});
+		expect(first.encodeValue(["Ada", 20])).toEqual({ ok: true, value: "Ada" });
+		expect(nested.encodeValue({ person: { name: "Ada" } })).toEqual({
+			ok: true,
+			value: "Ada",
+		});
+	});
+
+	test("object maps a field when the input type is fixed", () => {
+		const user = encoder.object<
+			{ age: number; name: string },
+			{ age: string; name: string }
+		>({
+			age: encoder.value<number>().map((value) => value.toString()),
+			name: encoder.value<string>(),
+		});
+
+		expect(user.encodeValue({ age: 20, name: "x" })).toEqual({
+			ok: true,
+			value: { age: "20", name: "x" },
+		});
+	});
+
 	test("map transforms the encoded value", () => {
 		const upper = encoder.string().map((value) => value.toUpperCase());
 
