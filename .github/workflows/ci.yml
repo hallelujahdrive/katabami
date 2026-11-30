@@ -31,7 +31,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           cache: pnpm
-          node-version: lts/*
+          node-version: 26
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -157,7 +157,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           cache: pnpm
-          node-version: lts/*
+          node-version: 26
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -180,7 +180,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           cache: pnpm
-          node-version: lts/*
+          node-version: 26
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -209,7 +209,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           cache: pnpm
-          node-version: lts/*
+          node-version: 26
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -232,7 +232,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           cache: pnpm
-          node-version: lts/*
+          node-version: 26
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -258,7 +258,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           cache: pnpm
-          node-version: lts/*
+          node-version: 26
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
