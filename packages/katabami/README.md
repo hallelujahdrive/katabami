@@ -45,9 +45,9 @@ pnpm add @katabami/i18next i18next
 import * as k from "katabami";
 
 const user = k.decoder.object({
-	age: k.decoder.int(),
-	name: k.decoder.string(),
-	tags: k.decoder.optional(k.decoder.array(k.decoder.string())),
+  age: k.decoder.int(),
+  name: k.decoder.string(),
+  tags: k.decoder.optional(k.decoder.array(k.decoder.string())),
 });
 
 type User = k.Infer<typeof user>;
@@ -56,9 +56,9 @@ type User = k.Infer<typeof user>;
 const result = user.decodeValue({ age: 20, name: "Ada" });
 
 if (result.ok) {
-	console.log(result.value.name);
+  console.log(result.value.name);
 } else {
-	console.log(k.getIssueMessage(result.issues)?.format());
+  console.log(k.getIssueMessage(result.issues)?.format());
 }
 ```
 
@@ -72,8 +72,8 @@ The matching encoder checks a value you already typed, then `encodeString` seria
 
 ```ts
 const encoded = k.encoder.object({
-	age: k.encoder.int(),
-	name: k.encoder.string(),
+  age: k.encoder.int(),
+  name: k.encoder.string(),
 });
 
 encoded.encodeString({ age: 20, name: "Ada" });
@@ -100,17 +100,17 @@ Decode failures keep a nested issue tree you can read like the input:
 import * as k from "katabami";
 
 const decoder = k.decoder.object({
-	user: k.decoder.object({
-		age: k.decoder.int(),
-		name: k.decoder.string(),
-	}),
+  user: k.decoder.object({
+    age: k.decoder.int(),
+    name: k.decoder.string(),
+  }),
 });
 
 const result = decoder.decodeValue({ user: { age: "20", name: "Ada" } });
 
 if (!result.ok) {
-	k.getIssueMessage(result.issues.user?.age)?.format();
-	// "Expected number, but received string."
+  k.getIssueMessage(result.issues.user?.age)?.format();
+  // "Expected number, but received string."
 }
 ```
 
@@ -125,15 +125,15 @@ import * as k from "katabami";
 import { replaceSchema } from "katabami/dev";
 
 export const date = () =>
-	replaceSchema(
-		k.decoder.string().andThen((value) => {
-			const parsed = new Date(value);
-			return Number.isNaN(parsed.getTime())
-				? k.decoder.failed("Expected an ISO 8601 date-time.")
-				: k.decoder.succeed(parsed);
-		}),
-		{ format: "date-time", kind: "string" },
-	);
+  replaceSchema(
+    k.decoder.string().andThen((value) => {
+      const parsed = new Date(value);
+      return Number.isNaN(parsed.getTime())
+        ? k.decoder.failed("Expected an ISO 8601 date-time.")
+        : k.decoder.succeed(parsed);
+    }),
+    { format: "date-time", kind: "string" },
+  );
 ```
 
 `@katabami/json-schema` converts those fields when generating JSON Schema.

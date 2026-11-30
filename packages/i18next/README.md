@@ -21,27 +21,27 @@ import i18next from "i18next";
 import * as k from "katabami";
 
 await i18next.use(initKatabami).init({
-	interpolation: { escapeValue: false },
-	lng: "ja",
-	resources: {
-		en: { translation: resources.en },
-		ja: { translation: resources.ja },
-	},
+  interpolation: { escapeValue: false },
+  lng: "ja",
+  resources: {
+    en: { translation: resources.en },
+    ja: { translation: resources.ja },
+  },
 });
 
 const format = createFormatter(i18next.t);
 const result = k.decoder.string().decodeValue(1);
 
 if (!result.ok) {
-	k.getIssueMessage(result.issues)?.format(format);
-	// 文字列が期待されましたが、数値でした。
+  k.getIssueMessage(result.issues)?.format(format);
+  // 文字列が期待されましたが、数値でした。
 
-	const flattened = k.flattenIssues(result.issues, format);
-	// [{ message: "文字列が期待されましたが、数値でした。", path: undefined }]
+  const flattened = k.flattenIssues(result.issues, format);
+  // [{ message: "文字列が期待されましたが、数値でした。", path: undefined }]
 
-	const restored = k.unflattenIssues(flattened);
-	k.getIssueMessage(restored)?.format();
-	// 文字列が期待されましたが、数値でした。
+  const restored = k.unflattenIssues(flattened);
+  k.getIssueMessage(restored)?.format();
+  // 文字列が期待されましたが、数値でした。
 }
 ```
 
