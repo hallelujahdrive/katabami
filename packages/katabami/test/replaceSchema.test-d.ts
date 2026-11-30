@@ -1,17 +1,16 @@
 import { describe, expectTypeOf, test } from "vitest";
 import * as katabami from "../src";
 import {
+	type CodecSchema,
 	type Decoder,
-	type DecoderSchema,
 	type Infer,
 	type IssuesFromDecoder,
-	lazy,
-	object,
 	type SchemaAsyncOf,
-	string,
-	succeed,
+	decoder as katabamiDecoder,
 } from "../src";
 import { replaceSchema } from "../src/dev";
+
+const { lazy, object, string, succeed } = katabamiDecoder;
 
 describe("replaceSchema", () => {
 	test("keeps inferred value and issue types", () => {
@@ -25,7 +24,7 @@ describe("replaceSchema", () => {
 			IssuesFromDecoder<ReturnType<typeof string>>
 		>();
 		expectTypeOf<SchemaAsyncOf<typeof decoder>>().toEqualTypeOf<false>();
-		expectTypeOf(decoder.getSchema()).toEqualTypeOf<DecoderSchema>();
+		expectTypeOf(decoder.getSchema()).toEqualTypeOf<CodecSchema>();
 	});
 
 	test("keeps async decode and makes schema sync", () => {
@@ -49,7 +48,7 @@ describe("replaceSchema", () => {
 		);
 
 		expectTypeOf<SchemaAsyncOf<typeof decoder>>().toEqualTypeOf<false>();
-		expectTypeOf(decoder.getSchema()).toEqualTypeOf<DecoderSchema>();
+		expectTypeOf(decoder.getSchema()).toEqualTypeOf<CodecSchema>();
 	});
 
 	test("is not exported from katabami", () => {

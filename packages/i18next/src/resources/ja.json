@@ -1,6 +1,7 @@
 {
 	"issue": {
 		"failedToDecode": "デコードに失敗しました。",
+		"failedToEncode": "エンコードに失敗しました。",
 		"invalidArrayElements": "1つ以上の配列要素のバリデーションに失敗しました。",
 		"invalidArrayIndex": "配列のインデックス\"{{index}}\"のバリデーションに失敗しました。",
 		"invalidArrayLength": "配列の長さは{{expected}}が期待されましたが、{{received}}でした。",

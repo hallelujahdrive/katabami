@@ -1,9 +1,9 @@
-import type { DecoderSchema } from "katabami";
+import type { CodecSchema } from "katabami";
 import type { JsonSchema, SupportedTarget } from "./types/jsonSchema";
 
 const isOptional = (
-	schema: DecoderSchema,
-): schema is Extract<DecoderSchema, { kind: "optional" }> =>
+	schema: CodecSchema,
+): schema is Extract<CodecSchema, { kind: "optional" }> =>
 	schema.kind === "optional";
 
 type NumericConstraints = {
@@ -63,7 +63,7 @@ const applyNumericConstraints = (
 };
 
 const convertNullable = (
-	schema: DecoderSchema,
+	schema: CodecSchema,
 	target: SupportedTarget,
 ): JsonSchema => {
 	const inner = convertSchema(schema, target);
@@ -91,7 +91,7 @@ const convertLiteral = (
 };
 
 const convertTuple = (
-	elements: readonly DecoderSchema[],
+	elements: readonly CodecSchema[],
 	target: SupportedTarget,
 ): JsonSchema => {
 	const converted = elements.map((element) => convertSchema(element, target));
@@ -141,7 +141,7 @@ const convertTuple = (
 };
 
 const convertObject = (
-	properties: Readonly<Record<string, DecoderSchema>>,
+	properties: Readonly<Record<string, CodecSchema>>,
 	target: SupportedTarget,
 ): JsonSchema => {
 	const jsonProperties: Record<string, JsonSchema> = {};
@@ -170,8 +170,8 @@ const convertObject = (
 };
 
 const convertRecord = (
-	key: DecoderSchema,
-	value: DecoderSchema,
+	key: CodecSchema,
+	value: CodecSchema,
 	target: SupportedTarget,
 ): JsonSchema => {
 	const result: JsonSchema = {
@@ -187,20 +187,20 @@ const convertRecord = (
 };
 
 const convertMap = (
-	decoders: readonly DecoderSchema[],
+	schemas: readonly CodecSchema[],
 	target: SupportedTarget,
 ): JsonSchema => {
-	if (decoders.length === 0) {
+	if (schemas.length === 0) {
 		return {};
 	}
 
-	const fields = decoders.filter(
-		(decoder): decoder is Extract<DecoderSchema, { kind: "field" }> =>
-			decoder.kind === "field",
+	const fields = schemas.filter(
+		(schema): schema is Extract<CodecSchema, { kind: "field" }> =>
+			schema.kind === "field",
 	);
 
-	if (fields.length === decoders.length) {
-		const properties: Record<string, DecoderSchema> = {};
+	if (fields.length === schemas.length) {
+		const properties: Record<string, CodecSchema> = {};
 
 		for (const field of fields) {
 			properties[field.key] = field.schema;
@@ -210,13 +210,13 @@ const convertMap = (
 	}
 
 	return {
-		allOf: decoders.map((decoder) => convertSchema(decoder, target)),
+		allOf: schemas.map((schema) => convertSchema(schema, target)),
 	};
 };
 
 const convertField = (
 	key: string,
-	schema: DecoderSchema,
+	schema: CodecSchema,
 	target: SupportedTarget,
 ): JsonSchema => {
 	if (isOptional(schema)) {
@@ -239,7 +239,7 @@ const convertField = (
 
 const convertIndex = (
 	index: number,
-	schema: DecoderSchema,
+	schema: CodecSchema,
 	target: SupportedTarget,
 ): JsonSchema => {
 	if (target === "openapi-3.0") {
@@ -270,13 +270,13 @@ const convertIndex = (
 };
 
 /**
- * Converts a {@link DecoderSchema} to a JSON Schema fragment (without `$schema`).
- * @param {DecoderSchema} schema - The schema to convert.
+ * Converts a {@link CodecSchema} to a JSON Schema fragment (without `$schema`).
+ * @param {CodecSchema} schema - The schema to convert.
  * @param {SupportedTarget} target - The target version of JSON Schema to convert to.
  * @returns {JsonSchema} The JSON Schema fragment.
  */
 export const convertSchema = (
-	schema: DecoderSchema,
+	schema: CodecSchema,
 	target: SupportedTarget,
 ): JsonSchema => {
 	switch (schema.kind) {
@@ -316,7 +316,7 @@ export const convertSchema = (
 		case "literal":
 			return convertLiteral(schema.value, target);
 		case "map":
-			return convertMap(schema.decoders, target);
+			return convertMap(schema.schemas, target);
 		case "never":
 			return { not: {} };
 		case "nullable":

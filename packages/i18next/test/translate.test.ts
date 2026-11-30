@@ -1,5 +1,5 @@
 import i18next from "i18next";
-import * as katabami from "katabami";
+import * as k from "katabami";
 import {
 	createIssues,
 	flattenIssues,
@@ -13,7 +13,7 @@ describe("translate", () => {
 	const formatter = createFormatter(i18next.t, { lng: "ja" });
 
 	describe("array decoder", () => {
-		const decoder = katabami.array(katabami.string());
+		const decoder = k.decoder.array(k.decoder.string());
 
 		test("unexpected type", () => {
 			const result = decoder.decodeValue(1);
@@ -33,7 +33,7 @@ describe("translate", () => {
 	});
 
 	describe("boolean decoder", () => {
-		const decoder = katabami.boolean();
+		const decoder = k.decoder.boolean();
 
 		test("unexpected type", () => {
 			const result = decoder.decodeValue("foo");
@@ -46,7 +46,7 @@ describe("translate", () => {
 
 	describe("failed decoder", () => {
 		test("default message", () => {
-			const decoder = katabami.failed();
+			const decoder = k.decoder.failed();
 
 			const result = decoder.decodeValue("foo");
 
@@ -56,7 +56,7 @@ describe("translate", () => {
 		});
 
 		test("custom message", () => {
-			const decoder = katabami.failed("custom:issue.failedToDecode");
+			const decoder = k.decoder.failed("custom:issue.failedToDecode");
 
 			const result = decoder.decodeValue("foo");
 
@@ -67,7 +67,7 @@ describe("translate", () => {
 	});
 
 	describe("field decoder", () => {
-		const decoder = katabami.field("foo", katabami.string());
+		const decoder = k.decoder.field("foo", k.decoder.string());
 
 		test("unexpected type", () => {
 			const result = decoder.decodeValue(1);
@@ -96,9 +96,9 @@ describe("translate", () => {
 		});
 
 		describe("optional field", () => {
-			const decoder = katabami.field(
+			const decoder = k.decoder.field(
 				"foo",
-				katabami.optional(katabami.string()),
+				k.decoder.optional(k.decoder.string()),
 			);
 
 			test("missing field", () => {
@@ -113,7 +113,7 @@ describe("translate", () => {
 	});
 
 	describe("index decoder", () => {
-		const decoder = katabami.index(0, katabami.string());
+		const decoder = k.decoder.index(0, k.decoder.string());
 
 		test("unexpected type", () => {
 			const result = decoder.decodeValue(1);
@@ -164,7 +164,7 @@ describe("translate", () => {
 	});
 
 	describe("integer decoder", () => {
-		const decoder = katabami.int();
+		const decoder = k.decoder.int();
 
 		test("unexpected type", () => {
 			const result = decoder.decodeValue("foo");
@@ -194,7 +194,7 @@ describe("translate", () => {
 	});
 
 	describe("literal decoder", () => {
-		const decoder = katabami.literal("foo");
+		const decoder = k.decoder.literal("foo");
 
 		test("unexpected type", () => {
 			const result = decoder.decodeValue(1);
@@ -205,7 +205,7 @@ describe("translate", () => {
 		});
 
 		test("null literal", () => {
-			const result = katabami.literal(null).decodeValue("foo");
+			const result = k.decoder.literal(null).decodeValue("foo");
 
 			expect(getIssueMessage(result.issues)?.format(formatter)).toStrictEqual(
 				"nullが期待されましたが、文字列でした。",
@@ -214,10 +214,10 @@ describe("translate", () => {
 	});
 
 	describe("map decoder", () => {
-		const decoder = katabami.map(
+		const decoder = k.decoder.map(
 			(foo, bar) => ({ bar, foo }),
-			katabami.field("foo", katabami.string()),
-			katabami.field("bar", katabami.string()),
+			k.decoder.field("foo", k.decoder.string()),
+			k.decoder.field("bar", k.decoder.string()),
 		);
 
 		test("unexpected type", () => {
@@ -248,7 +248,7 @@ describe("translate", () => {
 	});
 
 	describe("number decoder", () => {
-		const decoder = katabami.number();
+		const decoder = k.decoder.number();
 
 		test("unexpected type", () => {
 			const result = decoder.decodeValue("foo");
@@ -265,8 +265,8 @@ describe("translate", () => {
 	});
 
 	describe("object decoder", () => {
-		const decoder = katabami.object({
-			foo: katabami.string(),
+		const decoder = k.decoder.object({
+			foo: k.decoder.string(),
 		});
 
 		test("unexpected type", () => {
@@ -301,7 +301,7 @@ describe("translate", () => {
 	});
 
 	describe("oneOrMore decoder", () => {
-		const decoder = katabami.oneOrMore(katabami.string());
+		const decoder = k.decoder.oneOrMore(k.decoder.string());
 
 		test("empty array", () => {
 			const result = decoder.decodeValue([]);
@@ -313,7 +313,7 @@ describe("translate", () => {
 	});
 
 	describe("record decoder", () => {
-		const decoder = katabami.record(katabami.string(), katabami.string());
+		const decoder = k.decoder.record(k.decoder.string(), k.decoder.string());
 
 		test("unexpected type", () => {
 			const result = decoder.decodeValue(1);
@@ -346,9 +346,9 @@ describe("translate", () => {
 		});
 
 		test("invalid record key", () => {
-			const keyed = katabami.record(
-				katabami.union(katabami.literal("a"), katabami.literal("b")),
-				katabami.int(),
+			const keyed = k.decoder.record(
+				k.decoder.union(k.decoder.literal("a"), k.decoder.literal("b")),
+				k.decoder.int(),
 			);
 			const result = keyed.decodeValue({ c: 1 });
 
@@ -364,7 +364,7 @@ describe("translate", () => {
 	});
 
 	describe("string decoder", () => {
-		const decoder = katabami.string();
+		const decoder = k.decoder.string();
 
 		test("unexpected type", () => {
 			const result = decoder.decodeValue(1);
@@ -381,7 +381,7 @@ describe("translate", () => {
 	});
 
 	describe("tuple decoder", () => {
-		const decoder = katabami.tuple(katabami.string(), katabami.int());
+		const decoder = k.decoder.tuple(k.decoder.string(), k.decoder.int());
 
 		test("unexpected type", () => {
 			const result = decoder.decodeValue(1);
@@ -432,7 +432,7 @@ describe("translate", () => {
 	});
 
 	describe("union decoder", () => {
-		const decoder = katabami.union(katabami.string(), katabami.int());
+		const decoder = k.decoder.union(k.decoder.string(), k.decoder.int());
 
 		test("unexpected type", () => {
 			const result = decoder.decodeValue(true);
@@ -456,9 +456,9 @@ describe("translate", () => {
 		});
 
 		describe("nested union", () => {
-			const decoder = katabami.union(
-				katabami.literal("foo"),
-				katabami.union(katabami.literal("bar"), katabami.literal("baz")),
+			const decoder = k.decoder.union(
+				k.decoder.literal("foo"),
+				k.decoder.union(k.decoder.literal("bar"), k.decoder.literal("baz")),
 			);
 
 			test("unexpected type", () => {
@@ -490,7 +490,9 @@ describe("translate", () => {
 
 	describe("Decoder methods", () => {
 		test("andThen", () => {
-			const decoder = katabami.string().andThen(() => katabami.literal("foo"));
+			const decoder = k.decoder
+				.string()
+				.andThen(() => k.decoder.literal("foo"));
 
 			const result = decoder.decodeValue("bar");
 
@@ -505,7 +507,7 @@ describe("translate", () => {
 		});
 
 		test("catch", () => {
-			const decoder = katabami.string().catch(() => {
+			const decoder = k.decoder.string().catch(() => {
 				return {
 					issues: createIssues("custom", "Custom issue"),
 					ok: false,
@@ -525,7 +527,7 @@ describe("translate", () => {
 		});
 
 		test("map", () => {
-			const decoder = katabami.string().map((value) => value.toUpperCase());
+			const decoder = k.decoder.string().map((value) => value.toUpperCase());
 
 			const result = decoder.decodeValue(1);
 
@@ -542,8 +544,8 @@ describe("translate", () => {
 
 	describe("unflattenIssues", () => {
 		test("round-trips object issues", () => {
-			const decoder = katabami.object({
-				foo: katabami.string(),
+			const decoder = k.decoder.object({
+				foo: k.decoder.string(),
 			});
 			const result = decoder.decodeValue({ foo: 1 });
 
@@ -564,9 +566,9 @@ describe("translate", () => {
 		});
 
 		test("round-trips nested object issues", () => {
-			const decoder = katabami.object({
-				foo: katabami.object({
-					bar: katabami.string(),
+			const decoder = k.decoder.object({
+				foo: k.decoder.object({
+					bar: k.decoder.string(),
 				}),
 			});
 			const result = decoder.decodeValue({ foo: { bar: 1 } });
@@ -591,7 +593,7 @@ describe("translate", () => {
 		});
 
 		test("round-trips array issues", () => {
-			const decoder = katabami.array(katabami.string());
+			const decoder = k.decoder.array(k.decoder.string());
 			const result = decoder.decodeValue([1, true]);
 
 			expect(result.ok).toBe(false);
@@ -611,7 +613,7 @@ describe("translate", () => {
 		});
 
 		test("round-trips union issues", () => {
-			const decoder = katabami.union(katabami.string(), katabami.int());
+			const decoder = k.decoder.union(k.decoder.string(), k.decoder.int());
 			const result = decoder.decodeValue(true);
 
 			expect(result.ok).toBe(false);
@@ -633,7 +635,7 @@ describe("translate", () => {
 		});
 
 		test("round-trips primitive issues", () => {
-			const decoder = katabami.string();
+			const decoder = k.decoder.string();
 			const result = decoder.decodeValue(1);
 
 			expect(result.ok).toBe(false);

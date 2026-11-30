@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
-import {
+import { type Decoder, decoder as katabamiDecoder } from "../src";
+
+const {
 	array,
 	at,
 	boolean,
-	type Decoder,
 	failed,
 	field,
 	index,
@@ -22,7 +23,7 @@ import {
 	tuple,
 	union,
 	value,
-} from "../src";
+} = katabamiDecoder;
 
 describe("getSchema", () => {
 	describe("array", () => {
@@ -115,7 +116,8 @@ describe("getSchema", () => {
 		);
 
 		expect(decoder.getSchema()).toEqual({
-			decoders: [
+			kind: "map",
+			schemas: [
 				{
 					key: "name",
 					kind: "field",
@@ -127,7 +129,6 @@ describe("getSchema", () => {
 					schema: { kind: "integer" },
 				},
 			],
-			kind: "map",
 		});
 	});
 

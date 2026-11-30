@@ -1,16 +1,22 @@
 import { describe, expectTypeOf, test } from "vitest";
 import {
 	type Awaitable,
-	array,
-	at,
-	boolean,
 	createIssues,
 	type Decoder,
-	failed,
-	field,
 	type Infer,
 	type Issue,
 	type Issues,
+	type Primitive,
+	type UnionDecodeIssues,
+	decoder as katabamiDecoder,
+} from "../src";
+
+const {
+	array,
+	at,
+	boolean,
+	failed,
+	field,
 	index,
 	int,
 	literal,
@@ -20,15 +26,13 @@ import {
 	object,
 	oneOrMore,
 	optional,
-	type Primitive,
 	record,
 	string,
 	succeed,
 	tuple,
-	type UnionDecodeIssues,
 	union,
 	value,
-} from "../src";
+} = katabamiDecoder;
 
 describe("Decoder", () => {
 	describe("array", () => {

@@ -1,11 +1,11 @@
 import type { StandardJSONSchemaV1 as SpecStandardJSONSchemaV1 } from "@standard-schema/spec";
-import * as katabami from "katabami";
+import * as k from "katabami";
 import { describe, expectTypeOf, test } from "vitest";
 import { type StandardJSONSchemaV1, toStandardJsonSchema } from "../src";
 
 describe("toStandardJsonSchema types", () => {
 	test("satisfies StandardJSONSchemaV1", () => {
-		const schema = toStandardJsonSchema(katabami.string());
+		const schema = toStandardJsonSchema(k.decoder.string());
 
 		expectTypeOf(schema).toExtend<StandardJSONSchemaV1<string>>();
 		expectTypeOf(schema).toExtend<SpecStandardJSONSchemaV1<string>>();

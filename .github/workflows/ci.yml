@@ -71,17 +71,34 @@ jobs:
         run: |
           cat > smoke.mjs <<'EOF'
           import * as k from "katabami";
+          import * as d from "katabami/decoder";
+          import * as e from "katabami/encoder";
+          import { replaceSchema } from "katabami/dev";
           import { createFormatter, initKatabami, resources } from "@katabami/i18next";
           import {
             toJsonSchema,
             toStandardJsonSchema,
           } from "@katabami/json-schema";
-          import { replaceSchema } from "katabami/dev";
           import i18next from "i18next";
 
-          const result = k.string().decodeValue("ok");
+          const result = k.decoder.string().decodeValue("ok");
           if (!result.ok || result.value !== "ok") {
             throw new Error("katabami decode failed");
+          }
+
+          const encodedFromPackage = k.encoder.string().encodeValue("ok");
+          if (!encodedFromPackage.ok || encodedFromPackage.value !== "ok") {
+            throw new Error("katabami encode failed");
+          }
+
+          const decoded = d.string().decodeValue("ok");
+          if (!decoded.ok || decoded.value !== "ok") {
+            throw new Error("katabami/decoder import failed");
+          }
+
+          const encoded = e.string().encodeValue("ok");
+          if (!encoded.ok || encoded.value !== "ok") {
+            throw new Error("katabami/encoder import failed");
           }
 
           if (typeof createFormatter !== "function") {
@@ -99,12 +116,12 @@ jobs:
             throw new Error("createFormatter did not return a formatter");
           }
 
-          const json = toJsonSchema(k.string(), { target: "draft-2020-12" });
+          const json = toJsonSchema(k.decoder.string(), { target: "draft-2020-12" });
           if (json.type !== "string") {
             throw new Error("toJsonSchema failed");
           }
 
-          const date = replaceSchema(k.string(), {
+          const date = replaceSchema(k.decoder.string(), {
             format: "date-time",
             kind: "string",
           });
@@ -113,7 +130,7 @@ jobs:
             throw new Error("replaceSchema json schema failed");
           }
 
-          const standard = toStandardJsonSchema(k.string());
+          const standard = toStandardJsonSchema(k.decoder.string());
           const fromStandard = standard["~standard"].jsonSchema.input({
             target: "draft-07",
           });

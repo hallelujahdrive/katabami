@@ -1,4 +1,4 @@
-import * as katabami from "katabami";
+import * as k from "katabami";
 import { replaceSchema } from "katabami/dev";
 import { describe, expect, test } from "vitest";
 import {
@@ -8,7 +8,7 @@ import {
 } from "../src";
 
 describe("toJsonSchema", () => {
-	test("accepts DecoderSchema directly", () => {
+	test("accepts CodecSchema directly", () => {
 		expect(toJsonSchema({ kind: "string" })).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 			type: "string",
@@ -35,31 +35,31 @@ describe("toJsonSchema", () => {
 	});
 
 	test("converts literals by target", () => {
-		expect(toJsonSchema(katabami.literal("foo"))).toEqual({
+		expect(toJsonSchema(k.decoder.literal("foo"))).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 			const: "foo",
 		});
 		expect(
-			toJsonSchema(katabami.literal("foo"), { target: "openapi-3.0" }),
+			toJsonSchema(k.decoder.literal("foo"), { target: "openapi-3.0" }),
 		).toEqual({
 			enum: ["foo"],
 		});
-		expect(toJsonSchema(katabami.literal(null))).toEqual({
+		expect(toJsonSchema(k.decoder.literal(null))).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 			const: null,
 		});
 		expect(
-			toJsonSchema(katabami.literal(null), { target: "openapi-3.0" }),
+			toJsonSchema(k.decoder.literal(null), { target: "openapi-3.0" }),
 		).toEqual({
 			enum: [null],
 		});
 	});
 
 	test("converts map of fields to an object schema", () => {
-		const decoder = katabami.map(
+		const decoder = k.decoder.map(
 			(name, age) => ({ age, name }),
-			katabami.field("name", katabami.string()),
-			katabami.field("age", katabami.int()),
+			k.decoder.field("name", k.decoder.string()),
+			k.decoder.field("age", k.decoder.int()),
 		);
 
 		expect(toJsonSchema(decoder)).toEqual({
@@ -75,7 +75,7 @@ describe("toJsonSchema", () => {
 
 	test("converts nested at fields", () => {
 		expect(
-			toJsonSchema(katabami.at(["person", "name"], katabami.string())),
+			toJsonSchema(k.decoder.at(["person", "name"], k.decoder.string())),
 		).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 			properties: {
@@ -93,12 +93,12 @@ describe("toJsonSchema", () => {
 	});
 
 	test("converts nullable as required null union", () => {
-		expect(toJsonSchema(katabami.nullable(katabami.string()))).toEqual({
+		expect(toJsonSchema(k.decoder.nullable(k.decoder.string()))).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 			type: ["string", "null"],
 		});
 		expect(
-			toJsonSchema(katabami.nullable(katabami.string()), {
+			toJsonSchema(k.decoder.nullable(k.decoder.string()), {
 				target: "openapi-3.0",
 			}),
 		).toEqual({
@@ -107,9 +107,9 @@ describe("toJsonSchema", () => {
 		});
 		expect(
 			toJsonSchema(
-				katabami.object({
-					age: katabami.int(),
-					name: katabami.nullable(katabami.string()),
+				k.decoder.object({
+					age: k.decoder.int(),
+					name: k.decoder.nullable(k.decoder.string()),
 				}),
 			),
 		).toEqual({
@@ -152,9 +152,9 @@ describe("toJsonSchema", () => {
 	test("converts object, array, record, tuple, and union", () => {
 		expect(
 			toJsonSchema(
-				katabami.object({
-					age: katabami.int(),
-					name: katabami.optional(katabami.string()),
+				k.decoder.object({
+					age: k.decoder.int(),
+					name: k.decoder.optional(k.decoder.string()),
 				}),
 			),
 		).toEqual({
@@ -167,13 +167,13 @@ describe("toJsonSchema", () => {
 			type: "object",
 		});
 
-		expect(toJsonSchema(katabami.array(katabami.string()))).toEqual({
+		expect(toJsonSchema(k.decoder.array(k.decoder.string()))).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 			items: { type: "string" },
 			type: "array",
 		});
 
-		expect(toJsonSchema(katabami.oneOrMore(katabami.string()))).toEqual({
+		expect(toJsonSchema(k.decoder.oneOrMore(k.decoder.string()))).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 			items: { type: "string" },
 			minItems: 1,
@@ -181,7 +181,7 @@ describe("toJsonSchema", () => {
 		});
 
 		expect(
-			toJsonSchema(katabami.record(katabami.string(), katabami.int())),
+			toJsonSchema(k.decoder.record(k.decoder.string(), k.decoder.int())),
 		).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 			additionalProperties: { type: "integer" },
@@ -190,7 +190,7 @@ describe("toJsonSchema", () => {
 		});
 
 		expect(
-			toJsonSchema(katabami.record(katabami.string(), katabami.int()), {
+			toJsonSchema(k.decoder.record(k.decoder.string(), k.decoder.int()), {
 				target: "openapi-3.0",
 			}),
 		).toEqual({
@@ -199,7 +199,7 @@ describe("toJsonSchema", () => {
 		});
 
 		expect(
-			toJsonSchema(katabami.tuple(katabami.string(), katabami.int())),
+			toJsonSchema(k.decoder.tuple(k.decoder.string(), k.decoder.int())),
 		).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 			items: false,
@@ -208,7 +208,7 @@ describe("toJsonSchema", () => {
 		});
 
 		expect(
-			toJsonSchema(katabami.tuple(katabami.string(), katabami.int()), {
+			toJsonSchema(k.decoder.tuple(k.decoder.string(), k.decoder.int()), {
 				target: "draft-07",
 			}),
 		).toEqual({
@@ -221,7 +221,7 @@ describe("toJsonSchema", () => {
 		});
 
 		expect(
-			toJsonSchema(katabami.tuple(katabami.string(), katabami.int()), {
+			toJsonSchema(k.decoder.tuple(k.decoder.string(), k.decoder.int()), {
 				target: "openapi-3.0",
 			}),
 		).toEqual({
@@ -234,7 +234,7 @@ describe("toJsonSchema", () => {
 		});
 
 		expect(
-			toJsonSchema(katabami.union(katabami.string(), katabami.int())),
+			toJsonSchema(k.decoder.union(k.decoder.string(), k.decoder.int())),
 		).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 			anyOf: [{ type: "string" }, { type: "integer" }],
@@ -242,12 +242,12 @@ describe("toJsonSchema", () => {
 	});
 
 	test("converts optional and openapi nullable", () => {
-		expect(toJsonSchema(katabami.optional(katabami.string()))).toEqual({
+		expect(toJsonSchema(k.decoder.optional(k.decoder.string()))).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 			type: ["string", "null"],
 		});
 		expect(
-			toJsonSchema(katabami.optional(katabami.string()), {
+			toJsonSchema(k.decoder.optional(k.decoder.string()), {
 				target: "openapi-3.0",
 			}),
 		).toEqual({
@@ -257,41 +257,41 @@ describe("toJsonSchema", () => {
 	});
 
 	test("converts primitives", () => {
-		expect(toJsonSchema(katabami.string())).toEqual({
+		expect(toJsonSchema(k.decoder.string())).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 			type: "string",
 		});
-		expect(toJsonSchema(katabami.boolean(), { target: "draft-07" })).toEqual({
+		expect(toJsonSchema(k.decoder.boolean(), { target: "draft-07" })).toEqual({
 			$schema: "http://json-schema.org/draft-07/schema#",
 			type: "boolean",
 		});
-		expect(toJsonSchema(katabami.int(), { target: "openapi-3.0" })).toEqual({
+		expect(toJsonSchema(k.decoder.int(), { target: "openapi-3.0" })).toEqual({
 			type: "integer",
 		});
-		expect(toJsonSchema(katabami.number())).toEqual({
+		expect(toJsonSchema(k.decoder.number())).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 			type: "number",
 		});
-		expect(toJsonSchema(katabami.value())).toEqual({
+		expect(toJsonSchema(k.decoder.value())).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 		});
-		expect(toJsonSchema(katabami.failed())).toEqual({
+		expect(toJsonSchema(k.decoder.failed())).toEqual({
 			$schema: "https://json-schema.org/draft/2020-12/schema",
 			not: {},
 		});
 	});
 
 	test("converts replaceSchema constraints inside objects", () => {
-		const date = replaceSchema(katabami.string(), {
+		const date = replaceSchema(k.decoder.string(), {
 			format: "date-time",
 			kind: "string",
 		});
 
 		expect(
 			toJsonSchema(
-				katabami.object({
+				k.decoder.object({
 					at: date,
-					count: katabami.int(),
+					count: k.decoder.int(),
 				}),
 			),
 		).toEqual({
@@ -325,23 +325,23 @@ describe("toJsonSchema", () => {
 	});
 
 	test("throws for async schemas", () => {
-		const decoder = katabami.lazy(() =>
-			Promise.resolve(katabami.object({ name: katabami.string() })),
+		const decoder = k.decoder.lazy(() =>
+			Promise.resolve(k.decoder.object({ name: k.decoder.string() })),
 		);
 
-		expect(() => toJsonSchema(decoder)).toThrow(/Async DecoderSchema/);
+		expect(() => toJsonSchema(decoder)).toThrow(/Async CodecSchema/);
 	});
 
 	test("throws for unsupported targets", () => {
 		expect(() =>
-			toJsonSchema(katabami.string(), { target: "draft-04" }),
+			toJsonSchema(k.decoder.string(), { target: "draft-04" }),
 		).toThrow("Unsupported target: draft-04");
 	});
 });
 
 describe("toStandardJsonSchema", () => {
 	test("implements StandardJSONSchemaV1", () => {
-		const schema = toStandardJsonSchema(katabami.string());
+		const schema = toStandardJsonSchema(k.decoder.string());
 
 		expect(schema).toSatisfy(
 			(value: unknown): value is StandardJSONSchemaV1 =>
@@ -367,7 +367,7 @@ describe("toStandardJsonSchema", () => {
 	});
 
 	test("preserves Standard Schema validate", () => {
-		const schema = toStandardJsonSchema(katabami.string());
+		const schema = toStandardJsonSchema(k.decoder.string());
 		const ok = schema["~standard"].validate("hello");
 		const ng = schema["~standard"].validate(1);
 

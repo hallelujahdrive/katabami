@@ -1,0 +1,794 @@
+import type {
+	Decoder,
+	IssuesFromDecoder,
+	SchemaAsyncOf,
+} from "../types/decoder";
+import type {
+	ArrayEncodeIssues,
+	ArrayEncodeResponse,
+	Encoder,
+	EncoderForValue,
+	EncoderInput,
+	EncoderIssues,
+	EncoderOutput,
+	FieldContainerIssues,
+	FieldEncodeIssues,
+	FieldValue,
+	IndexContainerIssues,
+	IndexEncodeIssues,
+	IndexValue,
+	IntersectEncoderInputs,
+	MapEncodeFunctionParams,
+	MapEncodeIssues,
+	NullableEncodeResponse,
+	ObjectEncodeInput,
+	ObjectEncodeIssues,
+	ObjectEncodeResponse,
+	ObjectEncoders,
+	OneOrMoreEncodeResponse,
+	OptionalEncodeResponse,
+	PathValue,
+	SchemaAsyncOfEncoder,
+	TupleEncodeInput,
+	TupleEncodeIssues,
+	TupleEncodeResponse,
+	UnionEncodeInput,
+	UnionEncodeResponse,
+} from "../types/encoder";
+import type { IssueMessageKeys, TypeKeys } from "../types/format";
+import type { Issue, Issues } from "../types/issue";
+import type { Primitive } from "../types/primitive";
+import type { CodecSchema } from "../types/schema";
+import { isRecord } from "../utils";
+import { Codec } from "./decoder";
+import {
+	array as decodeArray,
+	at as decodeAt,
+	boolean as decodeBoolean,
+	failed as decodeFailed,
+	field as decodeField,
+	index as decodeIndex,
+	int as decodeInt,
+	lazy as decodeLazy,
+	literal as decodeLiteral,
+	map as decodeMap,
+	nullable as decodeNullable,
+	number as decodeNumber,
+	object as decodeObject,
+	oneOrMore as decodeOneOrMore,
+	optional as decodeOptional,
+	record as decodeRecord,
+	string as decodeString,
+	succeed as decodeSucceed,
+	tuple as decodeTuple,
+	union as decodeUnion,
+	value as decodeValue,
+} from "./decoder";
+import { createIssues } from "./issue";
+
+/**
+ * Reuses a decoder combinator as an encoder. Both are the same Codec.
+ */
+const asEncoder = <E>(codec: unknown): E => codec as E;
+
+const typeOf = (value: unknown): TypeKeys => {
+	if (value === null) return "type.null";
+
+	if (typeof value === "object") {
+		return Array.isArray(value) ? "type.array" : "type.object";
+	}
+
+	return `type.${typeof value}`;
+};
+
+const unknownSchema = { kind: "unknown" } as const satisfies CodecSchema;
+
+const passthroughField = <K extends string>(key: K) =>
+	new Codec(
+		(value) => {
+			if (!isRecord(value)) {
+				return {
+					issues: createIssues("field", "issue.unexpectedType", {
+						expected: "type.object",
+						received: typeOf(value),
+					}),
+					ok: false as const,
+				};
+			}
+
+			return { ok: true as const, value: value[key] };
+		},
+		undefined,
+		() => ({ key, kind: "field", schema: unknownSchema }),
+	);
+
+const passthroughIndex = <N extends number>(index: N) =>
+	new Codec(
+		(value) => {
+			if (!Array.isArray(value)) {
+				return {
+					issues: createIssues("index", "issue.unexpectedType", {
+						expected: "type.array",
+						received: typeOf(value),
+					}),
+					ok: false as const,
+				};
+			}
+
+			return { ok: true as const, value: value[index] };
+		},
+		undefined,
+		() => ({ index, kind: "index", schema: unknownSchema }),
+	);
+
+type AtSelector<In> = {
+	<const K extends readonly string[]>(
+		keys: K,
+	): Encoder<In, PathValue<In, K>, FieldContainerIssues<string>>;
+	<
+		const K extends readonly string[],
+		E extends Encoder<unknown, unknown, Issues, boolean>,
+	>(
+		keys: K,
+		encoder: EncoderForValue<In, PathValue<In, K>, E>,
+	): Encoder<
+		In,
+		EncoderOutput<E>,
+		FieldEncodeIssues<E, string>,
+		SchemaAsyncOfEncoder<E>
+	>;
+};
+
+type AtShapeArgs<In, Out> =
+	NestedPaths<In> extends infer Path
+		? Path extends readonly string[]
+			? [
+					keys: Path,
+					encoder: Encoder<PathValue<In, Path>, Out, Issues, boolean>,
+				]
+			: never
+		: never;
+
+type AtShapeKey<In, Out> =
+	NestedPaths<In> extends infer Path
+		? Path extends readonly string[]
+			? [PathValue<In, Path>] extends [Out]
+				? Path
+				: never
+			: never
+		: never;
+
+type EncoderWithOutput<
+	E extends Encoder<unknown, unknown, Issues, boolean>,
+	Out,
+> = [EncoderOutput<E>] extends [Out] ? E : Encoder<EncoderInput<E>, Out>;
+
+type FieldSelector<In> = {
+	<const K extends string>(
+		key: K,
+	): Encoder<In, FieldValue<In, K>, FieldContainerIssues<K>>;
+	<
+		const K extends string,
+		E extends Encoder<unknown, unknown, Issues, boolean>,
+	>(
+		key: K,
+		encoder: EncoderForValue<In, FieldValue<In, K>, E>,
+	): Encoder<
+		In,
+		EncoderOutput<E>,
+		FieldEncodeIssues<E, K>,
+		SchemaAsyncOfEncoder<E>
+	>;
+};
+
+type FieldShapeArgs<In extends Record<string, unknown>, Out> = {
+	[K in keyof In & string]: [
+		key: K,
+		encoder: Encoder<FieldValue<In, K>, Out, Issues, boolean>,
+	];
+}[keyof In & string];
+
+type FieldShapeKey<In extends Record<string, unknown>, Out> = {
+	[K in keyof In & string]: [FieldValue<In, K>] extends [Out] ? K : never;
+}[keyof In & string];
+
+type IndexSelector<In> = {
+	<const N extends number>(
+		index: N,
+	): Encoder<In, IndexValue<In, N>, IndexContainerIssues<N>>;
+	<
+		const N extends number,
+		E extends Encoder<unknown, unknown, Issues, boolean>,
+	>(
+		index: N,
+		encoder: EncoderForValue<In, IndexValue<In, N>, E>,
+	): Encoder<
+		In,
+		EncoderOutput<E>,
+		IndexEncodeIssues<E, N>,
+		SchemaAsyncOfEncoder<E>
+	>;
+};
+
+type IndexShapeArgs<In extends readonly unknown[], Out> = {
+	[N in Extract<keyof In, `${number}`>]: [
+		index: N extends `${infer D extends number}` ? D : never,
+		encoder: Encoder<In[N], Out, Issues, boolean>,
+	];
+}[Extract<keyof In, `${number}`>];
+
+type IndexShapeKey<In extends readonly unknown[], Out> = {
+	[N in Extract<keyof In, `${number}`>]: [In[N]] extends [Out]
+		? N extends `${infer D extends number}`
+			? D
+			: never
+		: never;
+}[Extract<keyof In, `${number}`>];
+
+type NestedPaths<
+	T,
+	Depth extends readonly unknown[] = [],
+> = Depth["length"] extends 8
+	? never
+	: T extends readonly unknown[]
+		? never
+		: T extends (...args: never) => unknown
+			? never
+			: T extends object
+				? {
+						[K in keyof T & string]:
+							| [K]
+							| PrependPath<K, NestedPaths<T[K], [unknown, ...Depth]>>;
+					}[keyof T & string]
+				: never;
+
+type ObjectEncoder<
+	U extends Record<string, Encoder<unknown, unknown, Issues, boolean>>,
+> = Encoder<
+	ObjectEncodeInput<U>,
+	ObjectEncodeResponse<U>,
+	ObjectEncodeIssues<
+		U,
+		| Issue<"object", "issue.invalidObject", undefined>
+		| Issue<
+				"object",
+				"issue.unexpectedType",
+				{ expected: "type.object"; received: TypeKeys }
+		  >
+	>,
+	U[keyof U] extends Encoder<unknown, unknown, Issues, infer S>
+		? true extends S
+			? true
+			: false
+		: false
+>;
+
+type ObjectOutput<In extends Record<string, unknown>, Out> = {
+	[K in keyof In]: unknown;
+} & Record<Exclude<keyof Out, keyof In>, never>;
+
+type ObjectOutputFor<In, Out> = unknown extends In
+	? Record<string, unknown>
+	: [In] extends [Record<string, unknown>]
+		? ObjectOutput<In, Out>
+		: never;
+
+type ObjectShape<In extends Record<string, unknown>, Out> = {
+	[K in keyof In]-?: Encoder<In[K], Out[K & keyof Out], Issues, boolean>;
+};
+
+type PrependPath<Head extends string, Rest> = Rest extends readonly string[]
+	? [Head, ...Rest]
+	: never;
+
+/**
+ * Creates an encoder for an array.
+ */
+export function array<E extends Encoder<unknown, unknown, Issues, boolean>>(
+	encoder: E,
+): Encoder<
+	Array<EncoderInput<E>>,
+	ArrayEncodeResponse<E>,
+	ArrayEncodeIssues<
+		E,
+		| Issue<"array", "issue.invalidArrayElements", undefined>
+		| Issue<
+				"array",
+				"issue.unexpectedType",
+				{ expected: "type.array"; received: TypeKeys }
+		  >
+	>,
+	SchemaAsyncOfEncoder<E>
+> {
+	return asEncoder(decodeArray(encoder as never));
+}
+
+const buildIndex = (
+	index: number,
+	encoder?: Encoder<unknown, unknown, Issues, boolean>,
+) => {
+	if (encoder === undefined) return passthroughIndex(index);
+
+	return asEncoder(decodeIndex(index, encoder as never));
+};
+
+const buildField = (
+	key: string,
+	encoder?: Encoder<unknown, unknown, Issues, boolean>,
+) => {
+	if (encoder === undefined) return passthroughField(key);
+
+	return asEncoder(decodeField(key, encoder as never));
+};
+
+const buildAt = (
+	keys: readonly string[],
+	encoder?: Encoder<unknown, unknown, Issues, boolean>,
+) => {
+	if (encoder === undefined) {
+		return keys.reduceRight<Encoder<unknown, unknown, Issues, boolean>>(
+			(inner, key) =>
+				buildField(key, inner) as Encoder<unknown, unknown, Issues, boolean>,
+			value() as Encoder<unknown, unknown, Issues, boolean>,
+		);
+	}
+
+	return asEncoder(decodeAt(keys, encoder as never));
+};
+
+/**
+ * Encodes a nested field.
+ * Call `at<Input>()(keys)` to keep the input type.
+ * Pass `at<Input, Output>(keys, encoder)` when those types are already declared.
+ * `Input` may be `unknown` when the value is not yet checked.
+ * Omit the inner encoder to return the value at that path without validating it.
+ */
+export function at<const In>(): AtSelector<In>;
+export function at<const K extends readonly string[]>(
+	keys: K,
+): Encoder<unknown, unknown, FieldContainerIssues<string>>;
+export function at<
+	const K extends readonly string[],
+	E extends Encoder<unknown, unknown, Issues, boolean>,
+>(
+	keys: K,
+	encoder: E,
+): Encoder<
+	unknown,
+	EncoderOutput<E>,
+	FieldEncodeIssues<E, string>,
+	SchemaAsyncOfEncoder<E>
+>;
+export function at<
+	const In,
+	const Out,
+	E extends Encoder<unknown, unknown, Issues, boolean> = Encoder<
+		unknown,
+		unknown,
+		Issues,
+		boolean
+	>,
+>(
+	...args: unknown extends In
+		? [keys: readonly string[], encoder: EncoderWithOutput<E, Out>]
+		: AtShapeArgs<In, Out>
+): Encoder<In, Out>;
+export function at<const In, const Out>(
+	keys: AtShapeKey<In, Out>,
+): Encoder<In, Out>;
+export function at(
+	keys?: readonly string[],
+	encoder?: Encoder<unknown, unknown, Issues, boolean>,
+) {
+	if (keys === undefined)
+		return (
+			path: readonly string[],
+			inner?: Encoder<unknown, unknown, Issues, boolean>,
+		) => buildAt(path, inner);
+
+	return buildAt(keys, encoder);
+}
+
+/**
+ * An encoder for booleans.
+ */
+export function boolean(): Encoder<
+	boolean,
+	boolean,
+	EncoderIssues<ReturnType<typeof decodeBoolean>>
+> {
+	return asEncoder(decodeBoolean());
+}
+export function failed<T extends IssueMessageKeys | (string & {})>(
+	message: T,
+): Encoder<unknown, never, EncoderIssues<ReturnType<typeof decodeFailed<T>>>>;
+export function failed(): Encoder<
+	unknown,
+	never,
+	EncoderIssues<ReturnType<typeof decodeFailed>>
+>;
+export function failed<
+	T extends IssueMessageKeys | (string & {}) = "issue.failedToDecode",
+>(message?: T) {
+	return asEncoder(
+		message === undefined ? decodeFailed() : decodeFailed(message),
+	);
+}
+
+/**
+ * Encodes one field of an object.
+ * Call `field<Input>()(key)` to keep the input type.
+ * Pass `field<Input, Output>(key, encoder)` when those types are already declared.
+ * `Input` may be `unknown` when the value is not yet checked.
+ * Omit the inner encoder to return the field value without validating it.
+ */
+export function field<const In>(): FieldSelector<In>;
+export function field<const K extends string>(
+	key: K,
+): Encoder<unknown, unknown, FieldContainerIssues<K>>;
+export function field<
+	const K extends string,
+	E extends Encoder<unknown, unknown, Issues, boolean>,
+>(
+	key: K,
+	encoder: E,
+): Encoder<
+	unknown,
+	EncoderOutput<E>,
+	FieldEncodeIssues<E, K>,
+	SchemaAsyncOfEncoder<E>
+>;
+export function field<
+	const In,
+	const Out,
+	E extends Encoder<unknown, unknown, Issues, boolean> = Encoder<
+		unknown,
+		unknown,
+		Issues,
+		boolean
+	>,
+>(
+	...args: unknown extends In
+		? [key: string, encoder: EncoderWithOutput<E, Out>]
+		: [In] extends [Record<string, unknown>]
+			? FieldShapeArgs<In, Out>
+			: never
+): Encoder<In, Out>;
+export function field<const In extends Record<string, unknown>, const Out>(
+	key: FieldShapeKey<In, Out>,
+): Encoder<In, Out>;
+export function field(
+	key?: string,
+	encoder?: Encoder<unknown, unknown, Issues, boolean>,
+) {
+	if (key === undefined) {
+		return (
+			fieldKey: string,
+			inner?: Encoder<unknown, unknown, Issues, boolean>,
+		) => buildField(fieldKey, inner);
+	}
+
+	return buildField(key, encoder);
+}
+
+/**
+ * Returns an encoder that accepts unknown input and checks it with a decoder.
+ */
+export function from<D extends Decoder<unknown, Issues, boolean>>(
+	decoder: D,
+): Encoder<
+	unknown,
+	D extends Decoder<infer Out, Issues, boolean> ? Out : never,
+	IssuesFromDecoder<D>,
+	SchemaAsyncOf<D>
+> {
+	return asEncoder(decoder);
+}
+
+/**
+ * Encodes one index of an array.
+ * Call `index<Input>()(index)` to keep the input type.
+ * Pass `index<Input, Output>(index, encoder)` when those types are already declared.
+ * `Input` may be `unknown` when the value is not yet checked.
+ * Omit the inner encoder to return the element without validating it.
+ */
+export function index<const In extends readonly unknown[]>(): IndexSelector<In>;
+export function index<const In>(): unknown extends In
+	? IndexSelector<unknown>
+	: never;
+export function index<const N extends number>(
+	index: N,
+): Encoder<readonly unknown[], unknown, IndexContainerIssues<N>>;
+export function index<
+	const N extends number,
+	E extends Encoder<unknown, unknown, Issues, boolean>,
+>(
+	index: N,
+	encoder: E,
+): Encoder<
+	readonly unknown[],
+	EncoderOutput<E>,
+	IndexEncodeIssues<E, N>,
+	SchemaAsyncOfEncoder<E>
+>;
+export function index<
+	const In,
+	const Out,
+	E extends Encoder<unknown, unknown, Issues, boolean> = Encoder<
+		unknown,
+		unknown,
+		Issues,
+		boolean
+	>,
+>(
+	...args: unknown extends In
+		? [index: number, encoder: EncoderWithOutput<E, Out>]
+		: [In] extends [readonly unknown[]]
+			? IndexShapeArgs<In, Out>
+			: never
+): Encoder<In, Out>;
+export function index<const In extends readonly unknown[], const Out>(
+	index: IndexShapeKey<In, Out>,
+): Encoder<In, Out>;
+export function index(
+	index?: number,
+	encoder?: Encoder<unknown, unknown, Issues, boolean>,
+) {
+	if (index === undefined) {
+		return (
+			itemIndex: number,
+			inner?: Encoder<unknown, unknown, Issues, boolean>,
+		) => buildIndex(itemIndex, inner);
+	}
+
+	return buildIndex(index, encoder);
+}
+
+/**
+ * An encoder for integers.
+ */
+export function int(): Encoder<
+	number,
+	number,
+	EncoderIssues<ReturnType<typeof decodeInt>>
+> {
+	return asEncoder(decodeInt());
+}
+
+export function lazy<In, Out, I extends Issues = Issues>(
+	lazyFunc: () => Encoder<In, Out, I>,
+): Encoder<In, Out, I, SchemaAsyncOfEncoder<Encoder<In, Out, I>>>;
+export function lazy<In, Out, I extends Issues = Issues>(
+	lazyFunc: () => Promise<Encoder<In, Out, I>>,
+): Encoder<In, Promise<Out>, I, true>;
+export function lazy<In, Out, I extends Issues = Issues>(
+	lazyFunc: () => Encoder<In, Out, I> | Promise<Encoder<In, Out, I>>,
+) {
+	return asEncoder(decodeLazy(() => lazyFunc() as never));
+}
+
+/**
+ * An encoder that accepts a single literal value.
+ */
+export function literal<const T extends Primitive>(
+	expected: T,
+): Encoder<T, T, EncoderIssues<ReturnType<typeof decodeLiteral<T>>>> {
+	return asEncoder(decodeLiteral(expected));
+}
+
+/**
+ * Runs every encoder on the same input, then combines the encoded values.
+ */
+export function map<
+	T,
+	const U extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+>(
+	mapFunc: (...args: MapEncodeFunctionParams<U>) => T,
+	...encoders: U
+): Encoder<
+	IntersectEncoderInputs<U>,
+	T,
+	MapEncodeIssues<U>,
+	U[number] extends Encoder<unknown, unknown, Issues, infer S>
+		? true extends S
+			? true
+			: false
+		: false
+> {
+	return asEncoder(
+		decodeMap(mapFunc as never, ...(encoders as unknown as never[])),
+	);
+}
+
+/**
+ * Encodes the inner value or null.
+ */
+export function nullable<E extends Encoder<unknown, unknown, Issues, boolean>>(
+	encoder: E,
+): Encoder<
+	EncoderInput<E> | null,
+	NullableEncodeResponse<EncoderOutput<E>>,
+	EncoderIssues<E>,
+	SchemaAsyncOfEncoder<E>
+> {
+	return asEncoder(decodeNullable(encoder as never));
+}
+
+/**
+ * An encoder for numbers.
+ */
+export function number(): Encoder<
+	number,
+	number,
+	EncoderIssues<ReturnType<typeof decodeNumber>>
+> {
+	return asEncoder(decodeNumber());
+}
+
+/**
+ * Encodes an object. Each field encoder reads that field of the input.
+ * Pass `object<Input, Output>(encoders)` when those types are already declared.
+ * Each field encoder must accept that input field and produce that output field.
+ * `Input` may be `unknown` when the value is not yet checked. Field encoders
+ * are then checked by output only.
+ */
+export function object<
+	T extends Record<string, unknown>,
+	U extends ObjectEncoders<T>,
+>(encoders: U): ObjectEncoder<U>;
+export function object<
+	const In,
+	const Out extends ObjectOutputFor<In, Out>,
+	const U extends Record<string, Encoder<unknown, unknown, Issues, boolean>> =
+		Record<string, Encoder<unknown, unknown, Issues, boolean>>,
+>(
+	encoders: unknown extends In
+		? { [K in keyof Out]: EncoderWithOutput<U[K & keyof U], Out[K]> }
+		: [In] extends [Record<string, unknown>]
+			? ObjectShape<In, Out>
+			: never,
+): Encoder<In, Out>;
+export function object(
+	encoders: Record<string, Encoder<unknown, unknown, Issues, boolean>>,
+) {
+	return asEncoder(decodeObject(encoders as never));
+}
+
+/**
+ * Encodes a non-empty array.
+ */
+export function oneOrMore<E extends Encoder<unknown, unknown, Issues, boolean>>(
+	encoder: E,
+): Encoder<
+	[EncoderInput<E>, ...EncoderInput<E>[]],
+	OneOrMoreEncodeResponse<E>,
+	ArrayEncodeIssues<
+		E,
+		| Issue<"array", "issue.invalidArrayElements", undefined>
+		| Issue<
+				"array",
+				"issue.invalidArrayLength",
+				{ expected: 1; received: number }
+		  >
+		| Issue<
+				"array",
+				"issue.unexpectedType",
+				{ expected: "type.array"; received: TypeKeys }
+		  >
+	>,
+	SchemaAsyncOfEncoder<E>
+> {
+	return asEncoder(decodeOneOrMore(encoder as never));
+}
+
+/**
+ * Encodes the inner value, or `undefined` when the input is null or undefined.
+ */
+export function optional<E extends Encoder<unknown, unknown, Issues, boolean>>(
+	encoder: E,
+): Encoder<
+	EncoderInput<E> | null | undefined,
+	OptionalEncodeResponse<EncoderOutput<E>>,
+	EncoderIssues<E>,
+	SchemaAsyncOfEncoder<E>
+> {
+	return asEncoder(decodeOptional(encoder as never));
+}
+
+/**
+ * Encodes a record.
+ */
+export function record<
+	K extends Encoder<PropertyKey, PropertyKey, Issues, boolean>,
+	V extends Encoder<unknown, unknown, Issues, boolean>,
+>(
+	key: K,
+	value: V,
+): Encoder<
+	Record<EncoderOutput<K> & PropertyKey, EncoderInput<V>>,
+	Record<EncoderOutput<K> & PropertyKey, EncoderOutput<V>>,
+	EncoderIssues<ReturnType<typeof decodeRecord>>,
+	[SchemaAsyncOfEncoder<K>, SchemaAsyncOfEncoder<V>] extends [false, false]
+		? false
+		: true
+> {
+	return asEncoder(decodeRecord(key as never, value as never));
+}
+
+/**
+ * An encoder for strings.
+ */
+export function string(): Encoder<
+	string,
+	string,
+	EncoderIssues<ReturnType<typeof decodeString>>
+> {
+	return asEncoder(decodeString());
+}
+
+/**
+ * An encoder that ignores its input and always succeeds with `value`.
+ */
+export function succeed<T>(value: T): Encoder<unknown, T, never> {
+	return asEncoder(decodeSucceed(value));
+}
+
+/**
+ * Encodes a tuple.
+ */
+export function tuple<
+	const U extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+>(
+	...encoders: U
+): Encoder<
+	TupleEncodeInput<U>,
+	TupleEncodeResponse<U>,
+	TupleEncodeIssues<
+		U,
+		| Issue<"tuple:elements", "issue.invalidArrayElements", undefined>
+		| Issue<
+				"tuple:length",
+				"issue.invalidArrayLength",
+				{ expected: number; received: number }
+		  >
+		| Issue<
+				"tuple:type",
+				"issue.unexpectedType",
+				{ expected: "type.array"; received: TypeKeys }
+		  >
+	>,
+	U[number] extends Encoder<unknown, unknown, Issues, infer S>
+		? true extends S
+			? true
+			: false
+		: false
+> {
+	return asEncoder(decodeTuple(...(encoders as unknown as never[])));
+}
+
+/**
+ * Encodes a value with the first encoder that accepts it.
+ */
+export function union<
+	const U extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+>(
+	...encoders: U
+): Encoder<
+	UnionEncodeInput<U>,
+	UnionEncodeResponse<U>,
+	EncoderIssues<ReturnType<typeof decodeUnion>>,
+	U[number] extends Encoder<unknown, unknown, Issues, infer S>
+		? true extends S
+			? true
+			: false
+		: false
+> {
+	return asEncoder(decodeUnion(...(encoders as unknown as never[])));
+}
+
+/**
+ * An encoder that returns its input unchanged.
+ */
+export function value<T = unknown>(): Encoder<T, T, never> {
+	return asEncoder(decodeValue<T>());
+}

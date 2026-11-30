@@ -1,15 +1,8 @@
 import { describe, expect, test } from "vitest";
-import {
-	array,
-	type Decoder,
-	failed,
-	int,
-	lazy,
-	object,
-	string,
-	succeed,
-} from "../src";
+import { type Decoder, decoder as katabamiDecoder } from "../src";
 import { replaceSchema } from "../src/dev";
+
+const { array, failed, int, lazy, object, string, succeed } = katabamiDecoder;
 
 describe("replaceSchema", () => {
 	test("replaces getSchema without changing decode", () => {

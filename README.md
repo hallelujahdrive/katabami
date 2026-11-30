@@ -55,17 +55,17 @@ Katabami is a decoder library.
 ```ts
 import * as k from "katabami";
 
-const fromDecoder = k.object({
-	age: k.int(),
-	name: k.string(),
+const fromDecoder = k.decoder.object({
+  age: k.decoder.int(),
+  name: k.decoder.string(),
 });
 
 type User = k.Infer<typeof fromDecoder>;
 // { age: number; name: string }
 
-const fromType = k.object<User>({
-	age: k.int(),
-	name: k.string(),
+const fromType = k.decoder.object<User>({
+  age: k.decoder.int(),
+  name: k.decoder.string(),
 });
 ```
 
@@ -81,18 +81,18 @@ const fromType = k.object<User>({
 ```ts
 import * as k from "katabami";
 
-const decoder = k.object({
-	user: k.object({
-		age: k.int(),
-		name: k.string(),
-	}),
+const decoder = k.decoder.object({
+  user: k.decoder.object({
+    age: k.decoder.int(),
+    name: k.decoder.string(),
+  }),
 });
 
 const result = decoder.decodeValue({ user: { age: "20", name: "Ada" } });
 
 if (!result.ok) {
-	k.getIssueMessage(result.issues.user?.age)?.format();
-	// "Expected number, but received string."
+  k.getIssueMessage(result.issues.user?.age)?.format();
+  // "Expected number, but received string."
 }
 ```
 
@@ -129,10 +129,10 @@ pnpm add @katabami/i18next i18next
 ```ts
 import * as k from "katabami";
 
-const user = k.object({
-	age: k.int(),
-	name: k.string(),
-	tags: k.optional(k.array(k.string())),
+const user = k.decoder.object({
+  age: k.decoder.int(),
+  name: k.decoder.string(),
+  tags: k.decoder.optional(k.decoder.array(k.decoder.string())),
 });
 
 type User = k.Infer<typeof user>;
@@ -141,9 +141,9 @@ type User = k.Infer<typeof user>;
 const result = user.decodeValue({ age: 20, name: "Ada" });
 
 if (result.ok) {
-	console.log(result.value.name);
+  console.log(result.value.name);
 } else {
-	console.log(k.getIssueMessage(result.issues)?.format());
+  console.log(k.getIssueMessage(result.issues)?.format());
 }
 ```
 
@@ -151,6 +151,19 @@ if (result.ok) {
 
 ```ts
 user.decodeString('{"age":20,"name":"Ada"}');
+```
+
+The same decoder and encoder APIs, including their types, can be imported from subpaths:
+
+```ts
+import * as d from "katabami/decoder";
+import * as e from "katabami/encoder";
+
+const name: d.Decoder<string> = d.string();
+type Name = d.Infer<typeof name>;
+
+const encodedName: e.Encoder<string> = e.string();
+encodedName.encodeValue("Ada");
 ```
 
 ## Decoders
@@ -177,13 +190,13 @@ built-in message key is formatted the same way as other issues.
 ```ts
 import * as k from "katabami";
 
-k.array(k.string());
-k.oneOrMore(k.string()); // [string, ...string[]]
-k.tuple(k.string(), k.int());
-k.record(k.string(), k.int()); // Record<string, number>
-k.union(k.string(), k.int());
-k.nullable(k.string()); // string | null
-k.optional(k.string()); // string | undefined (null/undefined → undefined)
+k.decoder.array(k.decoder.string());
+k.decoder.oneOrMore(k.decoder.string()); // [string, ...string[]]
+k.decoder.tuple(k.decoder.string(), k.decoder.int());
+k.decoder.record(k.decoder.string(), k.decoder.int()); // Record<string, number>
+k.decoder.union(k.decoder.string(), k.decoder.int());
+k.decoder.nullable(k.decoder.string()); // string | null
+k.decoder.optional(k.decoder.string()); // string | undefined (null/undefined → undefined)
 ```
 
 `object` strips missing/`undefined` properties and keeps `null`:
@@ -191,9 +204,9 @@ k.optional(k.string()); // string | undefined (null/undefined → undefined)
 ```ts
 import * as k from "katabami";
 
-const decoder = k.object({
-	name: k.string(),
-	nickname: k.optional(k.string()),
+const decoder = k.decoder.object({
+  name: k.decoder.string(),
+  nickname: k.decoder.optional(k.decoder.string()),
 });
 
 decoder.decodeValue({ name: "Ada" });
@@ -207,9 +220,9 @@ Read a nested field without decoding the whole object:
 ```ts
 import * as k from "katabami";
 
-k.field("name", k.string());
-k.at(["person", "name"], k.string());
-k.index(0, k.int());
+k.decoder.field("name", k.decoder.string());
+k.decoder.at(["person", "name"], k.decoder.string());
+k.decoder.index(0, k.decoder.int());
 ```
 
 `at(["person", "name"], string())` is the same as
@@ -223,10 +236,10 @@ results. `.map()` on a decoder transforms an already decoded value.
 ```ts
 import * as k from "katabami";
 
-const pair = k.map(
-	(foo, bar) => ({ bar, foo }),
-	k.field("foo", k.string()),
-	k.field("bar", k.int()),
+const pair = k.decoder.map(
+  (foo, bar) => ({ bar, foo }),
+  k.decoder.field("foo", k.decoder.string()),
+  k.decoder.field("bar", k.decoder.int()),
 );
 
 pair.decodeValue({ bar: 1, foo: "x" });
@@ -240,12 +253,46 @@ import * as k from "katabami";
 
 type Node = { children: Node[]; name: string };
 
-const node: k.Decoder<Node> = k.lazy(() =>
-	k.object({
-		children: k.array(node),
-		name: k.string(),
-	}),
+const node: k.Decoder<Node> = k.decoder.lazy(() =>
+  k.decoder.object({
+    children: k.decoder.array(node),
+    name: k.decoder.string(),
+  }),
 );
+```
+
+## Encoders
+
+Encoders are the pair of decoders. They accept a value whose type is already known, check it, and produce a `Result`. `encodeString` serializes a successful value with `JSON.stringify`.
+
+```ts
+import * as k from "katabami";
+
+const user = k.encoder.object({
+  age: k.encoder.int(),
+  name: k.encoder.string(),
+  nickname: k.encoder.optional(k.encoder.string()),
+});
+
+user.encodeValue({ age: 20, name: "Ada" });
+// { ok: true, value: { age: 20, name: "Ada" } }
+
+user.encodeString({ age: 20, name: "Ada" });
+// { ok: true, value: '{"age":20,"name":"Ada"}' }
+```
+
+`field`, `index`, and `at` can omit the inner encoder. The value at that path is returned as-is. Pass an encoder when that value should be checked.
+
+Specify the input type first, then the path. TypeScript infers the path literal from the following call:
+
+```ts
+type User = { person: { name: string } };
+
+k.encoder.field<{ name: string }>()("name");
+k.encoder.index<[string, number]>()(0);
+k.encoder.at<User>()(["person", "name"]);
+
+k.encoder.index<[string, number]>()(0, k.encoder.string());
 ```
 
 ## Results and issues
@@ -262,28 +309,28 @@ Issues are a nested object (or array for unions) that follows the input shape.
 ```ts
 import * as k from "katabami";
 
-const decoder = k.object({
-	foo: k.object({
-		bar: k.string(),
-	}),
+const decoder = k.decoder.object({
+  foo: k.decoder.object({
+    bar: k.decoder.string(),
+  }),
 });
 
 const result = decoder.decodeValue({ foo: { bar: 1 } });
 
 if (!result.ok) {
-	k.getIssueMessage(result.issues)?.format();
-	// "One or more object properties failed validation."
-	k.getIssueMessage(result.issues.foo?.bar)?.format();
-	// "Expected string, but received number."
+  k.getIssueMessage(result.issues)?.format();
+  // "One or more object properties failed validation."
+  k.getIssueMessage(result.issues.foo?.bar)?.format();
+  // "Expected string, but received number."
 }
 ```
 
-`unwrapDecodeResult` returns the value, or throws `DecodeError`.
+`unwrapResult` returns the value, or throws `CodecError`.
 The second argument can be a message string or a formatter; omitted, the
-error message is `"Failed to decode"`.
+error message is `"Failed"`.
 
 ```ts
-const value = k.unwrapDecodeResult(decoder.decodeValue({ foo: { bar: "ok" } }));
+const value = k.unwrapResult(decoder.decodeValue({ foo: { bar: "ok" } }));
 ```
 
 `flattenIssues` turns that tree into Standard Schema `{ message, path }[]`.
@@ -294,53 +341,53 @@ rebuild typed paths without a generic. Messages stay pre-formatted.
 ```ts
 import * as k from "katabami";
 
-const decoder = k.object({
-	foo: k.object({
-		bar: k.string(),
-	}),
+const decoder = k.decoder.object({
+  foo: k.decoder.object({
+    bar: k.decoder.string(),
+  }),
 });
 
 const result = decoder.decodeValue({ foo: { bar: 1 } });
 
 if (!result.ok) {
-	const flattened = k.flattenIssues(result.issues);
-	// [
-	//   { message: "One or more object properties failed validation.", path: undefined },
-	//   { message: "One or more object properties failed validation.", path: ["foo"] },
-	//   { message: "Expected string, but received number.", path: ["foo", "bar"] },
-	// ]
+  const flattened = k.flattenIssues(result.issues);
+  // [
+  //   { message: "One or more object properties failed validation.", path: undefined },
+  //   { message: "One or more object properties failed validation.", path: ["foo"] },
+  //   { message: "Expected string, but received number.", path: ["foo", "bar"] },
+  // ]
 
-	const restored = k.unflattenIssues(flattened);
-	k.getIssueMessage(restored)?.format();
-	// "One or more object properties failed validation."
-	k.getIssueMessage(restored.foo?.bar)?.format();
-	// "Expected string, but received number."
-	k.getIssueMessage(restored.foo?.bar)?.message;
-	// already a formatted string
+  const restored = k.unflattenIssues(flattened);
+  k.getIssueMessage(restored)?.format();
+  // "One or more object properties failed validation."
+  k.getIssueMessage(restored.foo?.bar)?.format();
+  // "Expected string, but received number."
+  k.getIssueMessage(restored.foo?.bar)?.message;
+  // already a formatted string
 }
 ```
 
-`serializeDecodeResult` / `deserializeDecodeResult` apply that to a whole `Result`.
+`serializeResult` / `deserializeResult` apply that to a whole `Result`.
 Success is passed through; failure issues are flattened so the value is JSON-safe.
 After `JSON.parse`, pass `typeof decoder` to restore typed paths.
 
 ```ts
 import * as k from "katabami";
 
-const decoder = k.object({
-	foo: k.object({
-		bar: k.string(),
-	}),
+const decoder = k.decoder.object({
+  foo: k.decoder.object({
+    bar: k.decoder.string(),
+  }),
 });
 
 const result = decoder.decodeValue({ foo: { bar: 1 } });
-const serialized = k.serializeDecodeResult(result);
+const serialized = k.serializeResult(result);
 const parsed = JSON.parse(JSON.stringify(serialized));
-const restored = k.deserializeDecodeResult<typeof decoder>(parsed);
+const restored = k.deserializeResult<typeof decoder>(parsed);
 
 if (!restored.ok) {
-	k.getIssueMessage(restored.issues.foo?.bar)?.format();
-	// "Expected string, but received number."
+  k.getIssueMessage(restored.issues.foo?.bar)?.format();
+  // "Expected string, but received number."
 }
 ```
 
@@ -350,8 +397,8 @@ if (!restored.ok) {
 import * as k from "katabami";
 
 const restored = k.unflattenIssues([
-	{ message: "root failed", path: undefined },
-	{ message: "nested failed", path: [{ key: "foo" }] },
+  { message: "root failed", path: undefined },
+  { message: "nested failed", path: [{ key: "foo" }] },
 ]);
 
 k.getIssueMessage(restored.foo)?.format();
@@ -363,9 +410,9 @@ Custom issues use `createIssues`:
 ```ts
 import * as k from "katabami";
 
-const decoder = k.string().catch(() => ({
-	issues: k.createIssues("custom", "Custom issue"),
-	ok: false,
+const decoder = k.decoder.string().catch(() => ({
+  issues: k.createIssues("custom", "Custom issue"),
+  ok: false,
 }));
 ```
 
@@ -386,11 +433,13 @@ const decoder = k.string().catch(() => ({
 import * as k from "katabami";
 
 const port = k
-	.string()
-	.map(Number)
-	.andThen((n) =>
-		Number.isInteger(n) ? k.succeed(n) : k.failed("Expected an integer."),
-	);
+  .string()
+  .map(Number)
+  .andThen((n) =>
+    Number.isInteger(n)
+      ? k.decoder.succeed(n)
+      : k.decoder.failed("Expected an integer."),
+  );
 ```
 
 ## Async decoding
@@ -401,7 +450,7 @@ If `map`, `andThen`, or `lazy` returns a `Promise`, the decoder becomes async:
 ```ts
 import * as k from "katabami";
 
-const decoder = k.string().map(async (id) => fetchUser(id));
+const decoder = k.decoder.string().map(async (id) => fetchUser(id));
 
 const result = await decoder.decodeValue("42");
 ```
@@ -413,17 +462,17 @@ Every decoder implements Standard Schema v1 (`vendor: "katabami"`):
 ```ts
 import * as k from "katabami";
 
-const user = k.object({
-	age: k.int(),
-	name: k.string(),
+const user = k.decoder.object({
+  age: k.decoder.int(),
+  name: k.decoder.string(),
 });
 
 const result = user["~standard"].validate({ age: 20, name: "Ada" });
 
 if (result.issues) {
-	console.log(result.issues);
+  console.log(result.issues);
 } else {
-	console.log(result.value);
+  console.log(result.value);
 }
 ```
 
@@ -432,13 +481,13 @@ Pass a custom formatter through `libraryOptions`:
 ```ts
 import * as k from "katabami";
 
-const user = k.object({
-	age: k.int(),
-	name: k.string(),
+const user = k.decoder.object({
+  age: k.decoder.int(),
+  name: k.decoder.string(),
 });
 
 user["~standard"].validate(input, {
-	libraryOptions: { formatter },
+  libraryOptions: { formatter },
 });
 ```
 
@@ -453,9 +502,9 @@ Schema. Targets: `draft-2020-12` (default), `draft-07`, `openapi-3.0`.
 import { toJsonSchema, toStandardJsonSchema } from "@katabami/json-schema";
 import * as k from "katabami";
 
-const decoder = k.object({
-	age: k.int(),
-	name: k.optional(k.string()),
+const decoder = k.decoder.object({
+  age: k.decoder.int(),
+  name: k.decoder.optional(k.decoder.string()),
 });
 
 toJsonSchema(decoder);
@@ -468,14 +517,14 @@ toJsonSchema(decoder);
 
 toJsonSchema(decoder, { target: "draft-07" });
 toStandardJsonSchema(decoder)["~standard"].jsonSchema.input({
-	target: "openapi-3.0",
+  target: "openapi-3.0",
 });
 ```
 
 Async `getSchema()` is not supported by `toJsonSchema`. Resolve the schema
 first, then convert.
 
-`DecoderSchema` from `getSchema()` describes accepted **input**. `map` /
+`CodecSchema` from `getSchema()` describes accepted **input**. `map` /
 `andThen` do not change that shape. Optional constraint fields (`format`,
 `pattern`, `minLength`, `minimum`, `maxItems`, …) are converted automatically.
 
@@ -489,15 +538,15 @@ import * as k from "katabami";
 import { replaceSchema } from "katabami/dev";
 
 export const date = () =>
-	replaceSchema(
-		k.string().andThen((value) => {
-			const parsed = new Date(value);
-			return Number.isNaN(parsed.getTime())
-				? k.failed("Expected an ISO 8601 date-time.")
-				: k.succeed(parsed);
-		}),
-		{ format: "date-time", kind: "string" },
-	);
+  replaceSchema(
+    k.decoder.string().andThen((value) => {
+      const parsed = new Date(value);
+      return Number.isNaN(parsed.getTime())
+        ? k.decoder.failed("Expected an ISO 8601 date-time.")
+        : k.decoder.succeed(parsed);
+    }),
+    { format: "date-time", kind: "string" },
+  );
 ```
 
 ## i18next
@@ -511,27 +560,27 @@ import i18next from "i18next";
 import * as k from "katabami";
 
 await i18next.use(initKatabami).init({
-	interpolation: { escapeValue: false },
-	lng: "ja",
-	resources: {
-		en: { translation: resources.en },
-		ja: { translation: resources.ja },
-	},
+  interpolation: { escapeValue: false },
+  lng: "ja",
+  resources: {
+    en: { translation: resources.en },
+    ja: { translation: resources.ja },
+  },
 });
 
 const format = createFormatter(i18next.t);
-const result = k.string().decodeValue(1);
+const result = k.decoder.string().decodeValue(1);
 
 if (!result.ok) {
-	k.getIssueMessage(result.issues)?.format(format);
-	// 文字列が期待されましたが、数値でした。
+  k.getIssueMessage(result.issues)?.format(format);
+  // 文字列が期待されましたが、数値でした。
 
-	const flattened = k.flattenIssues(result.issues, format);
-	// [{ message: "文字列が期待されましたが、数値でした。", path: undefined }]
+  const flattened = k.flattenIssues(result.issues, format);
+  // [{ message: "文字列が期待されましたが、数値でした。", path: undefined }]
 
-	const restored = k.unflattenIssues(flattened);
-	k.getIssueMessage(restored)?.format();
-	// 文字列が期待されましたが、数値でした。
+  const restored = k.unflattenIssues(flattened);
+  k.getIssueMessage(restored)?.format();
+  // 文字列が期待されましたが、数値でした。
 }
 ```
 

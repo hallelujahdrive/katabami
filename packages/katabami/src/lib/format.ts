@@ -23,6 +23,7 @@ const formats: Record<string, (value: Primitive) => Primitive> = {
 export const defaultMessageResources = {
 	issue: {
 		failedToDecode: "Failed to decode.",
+		failedToEncode: "Failed to encode.",
 		invalidArrayElements: "One or more array elements failed validation.",
 		invalidArrayIndex: 'Array index "{{index}}" failed validation.',
 		invalidArrayLength:

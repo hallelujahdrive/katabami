@@ -1,5 +1,4 @@
-// `replaceSchema` is exported from `katabami/dev`, not the main entry.
-export {
+import {
 	array,
 	at,
 	boolean,
@@ -22,6 +21,81 @@ export {
 	union,
 	value,
 } from "./decoder";
+import {
+	array as encodeArray,
+	at as encodeAt,
+	boolean as encodeBoolean,
+	failed as encodeFailed,
+	field as encodeField,
+	from as encodeFrom,
+	index as encodeIndex,
+	int as encodeInt,
+	lazy as encodeLazy,
+	literal as encodeLiteral,
+	map as encodeMap,
+	nullable as encodeNullable,
+	number as encodeNumber,
+	object as encodeObject,
+	oneOrMore as encodeOneOrMore,
+	optional as encodeOptional,
+	record as encodeRecord,
+	string as encodeString,
+	succeed as encodeSucceed,
+	tuple as encodeTuple,
+	union as encodeUnion,
+	value as encodeValue,
+} from "./encoder";
+
+// `replaceSchema` is exported from `katabami/dev`, not the main entry.
+export const decoder = {
+	array,
+	at,
+	boolean,
+	failed,
+	field,
+	index,
+	int,
+	lazy,
+	literal,
+	map,
+	nullable,
+	number,
+	object,
+	oneOrMore,
+	optional,
+	record,
+	string,
+	succeed,
+	tuple,
+	union,
+	value,
+};
+
+export const encoder = {
+	array: encodeArray,
+	at: encodeAt,
+	boolean: encodeBoolean,
+	failed: encodeFailed,
+	field: encodeField,
+	from: encodeFrom,
+	index: encodeIndex,
+	int: encodeInt,
+	lazy: encodeLazy,
+	literal: encodeLiteral,
+	map: encodeMap,
+	nullable: encodeNullable,
+	number: encodeNumber,
+	object: encodeObject,
+	oneOrMore: encodeOneOrMore,
+	optional: encodeOptional,
+	record: encodeRecord,
+	string: encodeString,
+	succeed: encodeSucceed,
+	tuple: encodeTuple,
+	union: encodeUnion,
+	value: encodeValue,
+};
+
 export * from "./error";
 export * from "./issue";
 export * from "./result";

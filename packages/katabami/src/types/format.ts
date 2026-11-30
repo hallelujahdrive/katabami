@@ -44,6 +44,10 @@ export type MessageResources = {
 		 */
 		failedToDecode: string;
 		/**
+		 * The message for the issue when the encoding fails.
+		 */
+		failedToEncode: string;
+		/**
 		 * The message for the issue when one or more array elements are invalid.
 		 */
 		invalidArrayElements: string;

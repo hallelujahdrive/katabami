@@ -1,40 +1,40 @@
 import type {
-	DeserializedDecodeResult,
+	CodecWithIssues,
+	DeserializedResult,
 	Err,
-	Decoder as IDecoder,
 	Ok,
 	Result,
-	SerializedDecodeResult,
+	SerializedResult,
 } from "../types/decoder";
 import type { FlattenedIssues, Formatter, Issues } from "../types/issue";
 import type { StandardSchemaV1 } from "../types/standardSchema";
-import { DecodeError } from "./error";
+import { CodecError } from "./error";
 import { flattenIssues, getIssueMessage, unflattenIssues } from "./issue";
 
-type SerializedDecodeResultInput =
+type SerializedResultInput =
 	| { issues: ReadonlyArray<StandardSchemaV1.Issue>; ok: false; value?: never }
 	| { issues?: never; ok: true; value: unknown };
 
 /**
- * Restores a {@link Result} from {@link serializeDecodeResult}.
+ * Restores a {@link Result} from {@link serializeResult}.
  * {@link flattenIssues} brands the failure list, so typed issue paths come back
- * without a generic. After `JSON.parse`, pass `typeof decoder`:
- * `deserializeDecodeResult<typeof decoder>(parsed)`.
+ * without a generic. After `JSON.parse`, pass the decoder or encoder:
+ * `deserializeResult<typeof decoder>(parsed)`.
  *
- * @template {IDecoder<unknown, Issues, boolean>} D - Decoder used to restore typed issue paths.
+ * @template {CodecWithIssues} D - Decoder or encoder used to restore typed issue paths.
  * @template S - The serialized result type.
- * @param {S} serialized - The serialized decode result.
- * @returns {DeserializedDecodeResult<S, D>} The restored result.
+ * @param {S} serialized - The serialized result.
+ * @returns {DeserializedResult<S, D>} The restored result.
  */
-export function deserializeDecodeResult<
-	D extends IDecoder<unknown, Issues, boolean> = never,
-	S extends SerializedDecodeResultInput = SerializedDecodeResultInput,
->(serialized: S): DeserializedDecodeResult<S, D> {
+export function deserializeResult<
+	D extends CodecWithIssues = never,
+	S extends SerializedResultInput = SerializedResultInput,
+>(serialized: S): DeserializedResult<S, D> {
 	if (serialized.ok) {
 		return {
 			ok: true,
 			value: serialized.value,
-		} as DeserializedDecodeResult<S, D>;
+		} as DeserializedResult<S, D>;
 	}
 
 	return {
@@ -42,35 +42,35 @@ export function deserializeDecodeResult<
 			serialized.issues as ReadonlyArray<StandardSchemaV1.Issue>,
 		),
 		ok: false,
-	} as DeserializedDecodeResult<S, D>;
+	} as DeserializedResult<S, D>;
 }
 
 /**
  * Converts a {@link Result} into a JSON-safe value.
  * Success is unchanged; failure issues are flattened like {@link flattenIssues}.
  *
- * @template T - The decoded value type.
+ * @template T - The success value type.
  * @template {Issues} I - The issues type.
- * @param {Result<T, I>} result - The decode result.
+ * @param {Result<T, I>} result - The result.
  * @param {Formatter} [formatter] - The formatter to use when flattening issues.
- * @returns {SerializedDecodeResult<T, I>} The serializable result.
+ * @returns {SerializedResult<T, I>} The serializable result.
  */
-export function serializeDecodeResult<T>(
+export function serializeResult<T>(
 	result: Ok<T>,
 	formatter?: Formatter,
 ): { issues?: never; ok: true; value: T };
-export function serializeDecodeResult<I extends Issues>(
+export function serializeResult<I extends Issues>(
 	result: Err<I>,
 	formatter?: Formatter,
 ): { issues: FlattenedIssues<I>; ok: false; value?: never };
-export function serializeDecodeResult<T, I extends Issues>(
+export function serializeResult<T, I extends Issues>(
 	result: Result<T, I>,
 	formatter?: Formatter,
-): SerializedDecodeResult<T, I>;
-export function serializeDecodeResult<T, I extends Issues>(
+): SerializedResult<T, I>;
+export function serializeResult<T, I extends Issues>(
 	result: Result<T, I>,
 	formatter?: Formatter,
-): SerializedDecodeResult<T, I> {
+): SerializedResult<T, I> {
 	if (result.ok) {
 		return { ok: true, value: result.value };
 	}
@@ -82,44 +82,41 @@ export function serializeDecodeResult<T, I extends Issues>(
 }
 
 /**
- * Returns the decoded value, or throws {@link DecodeError} when decoding failed.
+ * Returns the success value, or throws {@link CodecError} when the result failed.
  *
- * @template T - The decoded value type.
+ * @template T - The success value type.
  * @template {Issues} I - The issues type.
- * @param {Result<T, I>} result - The decode result.
- * @param {Formatter | string} [message] - A custom error message, or a formatter for the issue message. Defaults to `"Failed to decode"`.
- * @returns {T} The decoded value.
+ * @param {Result<T, I>} result - The result.
+ * @param {Formatter | string} [message] - A custom error message, or a formatter for the issue message. Defaults to `"Failed"`.
+ * @returns {T} The success value.
  */
-export function unwrapDecodeResult<T>(
-	result: Ok<T>,
-	message?: Formatter | string,
-): T;
-export function unwrapDecodeResult<I extends Issues>(
+export function unwrapResult<T>(result: Ok<T>, message?: Formatter | string): T;
+export function unwrapResult<I extends Issues>(
 	result: Err<I>,
 	message?: Formatter | string,
 ): never;
-export function unwrapDecodeResult<T, I extends Issues>(
+export function unwrapResult<T, I extends Issues>(
 	result: Result<T, I>,
 	message?: Formatter | string,
 ): T;
-export function unwrapDecodeResult<T, I extends Issues>(
+export function unwrapResult<T, I extends Issues>(
 	result: Result<T, I>,
 	message?: Formatter | string,
 ): T {
 	if (result.ok) return result.value;
 
-	throw new DecodeError(
-		decodeErrorMessage(result.issues, message),
+	throw new CodecError(
+		codecErrorMessage(result.issues, message),
 		result.issues,
 	);
 }
 
-const decodeErrorMessage = (
+const codecErrorMessage = (
 	issues: Issues,
 	message?: Formatter | string,
 ): string => {
 	if (typeof message === "string") return message;
-	if (message === undefined) return "Failed to decode";
+	if (message === undefined) return "Failed";
 
-	return getIssueMessage(issues)?.format(message) ?? "Failed to decode";
+	return getIssueMessage(issues)?.format(message) ?? "Failed";
 };

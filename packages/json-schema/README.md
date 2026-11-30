@@ -20,9 +20,9 @@ pnpm add katabami @katabami/json-schema
 import { toJsonSchema, toStandardJsonSchema } from "@katabami/json-schema";
 import * as k from "katabami";
 
-const decoder = k.object({
-	age: k.int(),
-	name: k.optional(k.string()),
+const decoder = k.decoder.object({
+  age: k.decoder.int(),
+  name: k.decoder.optional(k.decoder.string()),
 });
 
 toJsonSchema(decoder);
@@ -35,14 +35,14 @@ toJsonSchema(decoder);
 
 toJsonSchema(decoder, { target: "draft-07" });
 toStandardJsonSchema(decoder)["~standard"].jsonSchema.input({
-	target: "openapi-3.0",
+  target: "openapi-3.0",
 });
 ```
 
 Async `getSchema()` is not supported by `toJsonSchema`. Resolve the schema
 first, then convert.
 
-`DecoderSchema` from `getSchema()` describes accepted **input**. `map` /
+`CodecSchema` from `getSchema()` describes accepted **input**. `map` /
 `andThen` do not change that shape. Optional constraint fields (`format`,
 `pattern`, `minLength`, `minimum`, `maxItems`, …) are converted automatically.
 

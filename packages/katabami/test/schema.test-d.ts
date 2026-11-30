@@ -1,19 +1,15 @@
 import { describe, expectTypeOf, test } from "vitest";
 import {
-	array,
+	type CodecSchema,
 	type Decoder,
-	type DecoderSchema,
 	type Infer,
 	type Issues,
-	int,
-	lazy,
-	object,
-	record,
 	type SchemaAsyncOf,
 	type SchemaResult,
-	string,
-	succeed,
+	decoder as katabamiDecoder,
 } from "../src";
+
+const { array, int, lazy, object, record, string, succeed } = katabamiDecoder;
 
 type GetSchema<T extends Decoder<unknown, Issues, boolean>> = ReturnType<
 	T["getSchema"]
@@ -24,8 +20,8 @@ describe("getSchema", () => {
 		const _decoder = string();
 
 		expectTypeOf<SchemaAsyncOf<typeof _decoder>>().toEqualTypeOf<false>();
-		expectTypeOf<GetSchema<typeof _decoder>>().toEqualTypeOf<DecoderSchema>();
-		expectTypeOf(_decoder.getSchema()).toEqualTypeOf<DecoderSchema>();
+		expectTypeOf<GetSchema<typeof _decoder>>().toEqualTypeOf<CodecSchema>();
+		expectTypeOf(_decoder.getSchema()).toEqualTypeOf<CodecSchema>();
 	});
 
 	test("async decoder", () => {
@@ -36,9 +32,9 @@ describe("getSchema", () => {
 		>();
 		expectTypeOf<SchemaAsyncOf<typeof _decoder>>().toEqualTypeOf<true>();
 		expectTypeOf<GetSchema<typeof _decoder>>().toEqualTypeOf<
-			Promise<DecoderSchema>
+			Promise<CodecSchema>
 		>();
-		expectTypeOf(_decoder.getSchema()).toEqualTypeOf<Promise<DecoderSchema>>();
+		expectTypeOf(_decoder.getSchema()).toEqualTypeOf<Promise<CodecSchema>>();
 	});
 
 	test("array with async decode preserves sync schema", () => {
@@ -53,8 +49,8 @@ describe("getSchema", () => {
 		expectTypeOf<SchemaAsyncOf<typeof _decoder>>().toEqualTypeOf<false>();
 		expectTypeOf<
 			SchemaResult<SchemaAsyncOf<typeof _decoder>>
-		>().toEqualTypeOf<DecoderSchema>();
-		expectTypeOf(_decoder.getSchema()).toEqualTypeOf<DecoderSchema>();
+		>().toEqualTypeOf<CodecSchema>();
+		expectTypeOf(_decoder.getSchema()).toEqualTypeOf<CodecSchema>();
 	});
 
 	test("object with async decode preserves sync schema", () => {
@@ -68,7 +64,7 @@ describe("getSchema", () => {
 		});
 
 		expectTypeOf<SchemaAsyncOf<typeof _decoder>>().toEqualTypeOf<false>();
-		expectTypeOf(_decoder.getSchema()).toEqualTypeOf<DecoderSchema>();
+		expectTypeOf(_decoder.getSchema()).toEqualTypeOf<CodecSchema>();
 	});
 
 	test("record with async decode preserves sync schema", () => {
@@ -82,6 +78,6 @@ describe("getSchema", () => {
 		);
 
 		expectTypeOf<SchemaAsyncOf<typeof _decoder>>().toEqualTypeOf<false>();
-		expectTypeOf(_decoder.getSchema()).toEqualTypeOf<DecoderSchema>();
+		expectTypeOf(_decoder.getSchema()).toEqualTypeOf<CodecSchema>();
 	});
 });

@@ -1,17 +1,17 @@
 import { describe, expectTypeOf, test } from "vitest";
 import {
-	array,
 	type FlattenedIssues,
 	type FormattedIssue,
 	flattenIssues,
 	getIssueMessage,
 	type IssuesFromDecoder,
-	object,
-	string,
 	type UnflattenedIssues,
-	type UnflattenedIssuesFromDecoder,
+	type UnflattenedIssuesFromCodec,
 	unflattenIssues,
+	decoder as katabamiDecoder,
 } from "../src";
+
+const { array, object, string } = katabamiDecoder;
 
 describe("unflattenIssues", () => {
 	test("restores nested object paths from flattened issues without a generic", () => {
@@ -86,7 +86,7 @@ describe("unflattenIssues", () => {
 			string | undefined
 		>();
 
-		type Paths = UnflattenedIssuesFromDecoder<typeof decoder>;
+		type Paths = UnflattenedIssuesFromCodec<typeof decoder>;
 		expectTypeOf<Paths>().toExtend<{
 			readonly foo?: {
 				readonly bar?: unknown;
@@ -108,7 +108,7 @@ describe("unflattenIssues", () => {
 
 		const issues:
 			| IssuesFromDecoder<typeof decoder>
-			| UnflattenedIssuesFromDecoder<typeof decoder> = restored;
+			| UnflattenedIssuesFromCodec<typeof decoder> = restored;
 
 		expectTypeOf(getIssueMessage(issues)?.type).toExtend<
 			"formatted" | "object" | undefined

@@ -1,24 +1,22 @@
 import { describe, expect, test } from "vitest";
 import {
-	array,
-	DecodeError,
-	deserializeDecodeResult,
+	CodecError,
+	deserializeResult,
 	getIssueMessage,
-	int,
-	object,
-	serializeDecodeResult,
-	string,
-	union,
-	unwrapDecodeResult,
+	serializeResult,
+	unwrapResult,
+	decoder as katabamiDecoder,
 } from "../src";
 
-describe("serializeDecodeResult", () => {
+const { array, int, object, string, union } = katabamiDecoder;
+
+describe("serializeResult", () => {
 	test("round-trips a successful result", () => {
 		const decoder = object({
 			foo: string(),
 		});
 		const result = decoder.decodeValue({ foo: "bar" });
-		const restored = deserializeDecodeResult(serializeDecodeResult(result));
+		const restored = deserializeResult(serializeResult(result));
 
 		expect(restored).toStrictEqual({
 			ok: true,
@@ -37,7 +35,7 @@ describe("serializeDecodeResult", () => {
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
 
-		const restored = deserializeDecodeResult(serializeDecodeResult(result));
+		const restored = deserializeResult(serializeResult(result));
 
 		expect(restored.ok).toBe(false);
 		if (restored.ok) return;
@@ -63,7 +61,7 @@ describe("serializeDecodeResult", () => {
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
 
-		const restored = deserializeDecodeResult(serializeDecodeResult(result));
+		const restored = deserializeResult(serializeResult(result));
 
 		expect(restored.ok).toBe(false);
 		if (restored.ok) return;
@@ -86,7 +84,7 @@ describe("serializeDecodeResult", () => {
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
 
-		const restored = deserializeDecodeResult(serializeDecodeResult(result));
+		const restored = deserializeResult(serializeResult(result));
 
 		expect(restored.ok).toBe(false);
 		if (restored.ok) return;
@@ -113,13 +111,11 @@ describe("serializeDecodeResult", () => {
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
 
-		const parsed = JSON.parse(
-			JSON.stringify(serializeDecodeResult(result)),
-		) as {
+		const parsed = JSON.parse(JSON.stringify(serializeResult(result))) as {
 			issues: { message: string; path?: ReadonlyArray<string> }[];
 			ok: false;
 		};
-		const restored = deserializeDecodeResult<typeof decoder>(parsed);
+		const restored = deserializeResult<typeof decoder>(parsed);
 
 		expect(restored.ok).toBe(false);
 		if (restored.ok) return;
@@ -130,18 +126,18 @@ describe("serializeDecodeResult", () => {
 	});
 });
 
-describe("unwrapDecodeResult", () => {
+describe("unwrapResult", () => {
 	test("returns the value when decoding succeeds", () => {
 		const decoder = object({
 			foo: string(),
 		});
 
-		expect(
-			unwrapDecodeResult(decoder.decodeValue({ foo: "bar" })),
-		).toStrictEqual({ foo: "bar" });
+		expect(unwrapResult(decoder.decodeValue({ foo: "bar" }))).toStrictEqual({
+			foo: "bar",
+		});
 	});
 
-	test("throws DecodeError when decoding fails", () => {
+	test("throws CodecError when decoding fails", () => {
 		const decoder = object({
 			foo: object({
 				bar: string(),
@@ -152,16 +148,16 @@ describe("unwrapDecodeResult", () => {
 		expect(result.ok).toBe(false);
 		if (result.ok) return;
 
-		expect(() => unwrapDecodeResult(result)).toThrow(DecodeError);
+		expect(() => unwrapResult(result)).toThrow(CodecError);
 
 		try {
-			unwrapDecodeResult(result);
+			unwrapResult(result);
 		} catch (error) {
-			expect(error).toBeInstanceOf(DecodeError);
-			if (!(error instanceof DecodeError)) return;
+			expect(error).toBeInstanceOf(CodecError);
+			if (!(error instanceof CodecError)) return;
 
 			expect(error.issues).toBe(result.issues);
-			expect(error.message).toStrictEqual("Failed to decode");
+			expect(error.message).toStrictEqual("Failed");
 			expect(getIssueMessage(result.issues)?.format()).toStrictEqual(
 				"One or more object properties failed validation.",
 			);
@@ -178,10 +174,10 @@ describe("unwrapDecodeResult", () => {
 		if (result.ok) return;
 
 		try {
-			unwrapDecodeResult(result, "Custom decode error");
+			unwrapResult(result, "Custom decode error");
 		} catch (error) {
-			expect(error).toBeInstanceOf(DecodeError);
-			if (!(error instanceof DecodeError)) return;
+			expect(error).toBeInstanceOf(CodecError);
+			if (!(error instanceof CodecError)) return;
 
 			expect(error.message).toStrictEqual("Custom decode error");
 			expect(error.issues).toBe(result.issues);
@@ -195,10 +191,10 @@ describe("unwrapDecodeResult", () => {
 		if (result.ok) return;
 
 		try {
-			unwrapDecodeResult(result, () => "Formatted decode error");
+			unwrapResult(result, () => "Formatted decode error");
 		} catch (error) {
-			expect(error).toBeInstanceOf(DecodeError);
-			if (!(error instanceof DecodeError)) return;
+			expect(error).toBeInstanceOf(CodecError);
+			if (!(error instanceof CodecError)) return;
 
 			expect(error.message).toStrictEqual("Formatted decode error");
 			expect(error.issues).toBe(result.issues);

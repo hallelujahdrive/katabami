@@ -9,7 +9,7 @@
 	"ignorePatterns": ["assets", "**/*.svg"],
 	"overrides": [
 		{
-			"files": ["**/*.{yml,yaml}"],
+			"files": ["**/*.{md,yml,yaml}"],
 			"options": {
 				"tabWidth": 2,
 				"useTabs": false

@@ -1,9 +1,9 @@
-import type { DecodeErrorInterface } from "../types/decoder";
+import type { CodecErrorInterface } from "../types/decoder";
 import type { Issues } from "../types/issue";
 
-export class DecodeError<T extends Issues>
+export class CodecError<T extends Issues>
 	extends Error
-	implements DecodeErrorInterface<T>
+	implements CodecErrorInterface<T>
 {
 	constructor(
 		message: string,
@@ -11,6 +11,6 @@ export class DecodeError<T extends Issues>
 	) {
 		super(message);
 
-		this.name = "DecodeError";
+		this.name = "CodecError";
 	}
 }
