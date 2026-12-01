@@ -133,8 +133,8 @@ export function createIssues<
 
 /**
  * Flattens the issues into an array of Standard Schema issues.
- * The result is branded with the source issues type so
- * {@link unflattenIssues} can restore typed paths without a generic.
+ * Paths stay literal, so {@link unflattenIssues} can restore the tree
+ * without a generic. Messages are formatter output.
  * @template T - The source issues tree.
  * @param {T} issues - The issues to flatten.
  * @param {Formatter} [formatter] - The formatter to use.
@@ -174,9 +174,8 @@ export function getIssueMessage<T extends object>(
  * Rebuilds an Issues tree from flattened Standard Schema issues and restores
  * WeakMap entries so getIssueMessage can read the pre-formatted messages.
  *
- * {@link flattenIssues} brands the array with the source issues type, so
- * `unflattenIssues(flattened)` restores typed paths. A decoder or encoder
- * generic is still accepted for untyped arrays:
+ * Paths on the flattened list restore the tree, including a union tuple.
+ * A decoder or encoder generic is still accepted for untyped arrays:
  * `unflattenIssues<typeof decoder>(flattened)`.
  *
  * Messages are already formatter output, so
