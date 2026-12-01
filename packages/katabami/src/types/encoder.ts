@@ -66,7 +66,7 @@ export interface Encoder<
 		value: In,
 	): EncodeResult<
 		string,
-		MergeIssues<I, Issues<"serializeJson", Issue<"serializeJson", never>>>
+		MergeIssues<I, Issues<Issue<"serializeJson", never>>>
 	>;
 
 	/**

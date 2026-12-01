@@ -15,6 +15,7 @@ import type {
 	Issue,
 	IssueMessageKeys,
 	Issues,
+	IssuesOfType,
 	MapDecodeFunction,
 	MapDecodeFunctionParams,
 	MapDecodeIssues,
@@ -51,7 +52,7 @@ import { createIssues, flattenIssues, getIssueMessage } from "./issue";
 /**
  * The decode function for a decoder.
  */
-type DecodeFunction<T, Is extends Issues = Issues<TypeOf<T>>> = (
+type DecodeFunction<T, Is extends Issues = IssuesOfType<TypeOf<T>>> = (
 	value: unknown,
 ) => Awaitable<Result<T, Is>>;
 
@@ -302,7 +303,7 @@ export function value<T = unknown>(): IDecoder<T, never> {
  */
 export class Codec<
 	T,
-	I extends Issues = Issues<TypeOf<T>>,
+	I extends Issues = IssuesOfType<TypeOf<T>>,
 	S extends boolean = false,
 	In = unknown,
 > implements IDecoder<T, I, S> {
@@ -369,11 +370,11 @@ export class Codec<
 	/**
 	 * Applies another decoder to the decoded value.
 	 * @template U
-	 * @template {Issues<TypeOf<U>>} J
+	 * @template {IssuesOfType<TypeOf<U>>} J
 	 * @param {(value: Resolved<T>) => Awaitable<IDecoder<Resolved<U>, J>>} nextFunc
 	 * @returns {IDecoder<U, MergeIssues<I, J>, S>}
 	 */
-	public andThen<U, J extends Issues = Issues<TypeOf<U>>>(
+	public andThen<U, J extends Issues = IssuesOfType<TypeOf<U>>>(
 		nextFunc: (value: Resolved<T>) => Awaitable<IDecoder<U, J>>,
 	): IDecoder<U, MergeIssues<I, J>, S> {
 		return new Codec<U, MergeIssues<I, J>, S, In>(
@@ -411,20 +412,17 @@ export class Codec<
 	 * Decodes a string as T.
 	 * When T is Promise, returns Promise; otherwise returns Result.
 	 * @param {string} value The string to decode as T.
-	 * @returns {DecodeResult<T, MergeIssues<I, Issues<"parseJson", Issue<"parseJson", never>>>>} The decoded value or an error with issues.
+	 * @returns {DecodeResult<T, MergeIssues<I, Issues<Issue<"parseJson", never>>>>} The decoded value or an error with issues.
 	 */
 	public decodeString(
 		value: string,
-	): DecodeResult<
-		T,
-		MergeIssues<I, Issues<"parseJson", Issue<"parseJson", never>>>
-	> {
+	): DecodeResult<T, MergeIssues<I, Issues<Issue<"parseJson", never>>>> {
 		try {
 			const _value = JSON.parse(value);
 
 			return this.decodeValue(_value) as unknown as DecodeResult<
 				T,
-				MergeIssues<I, Issues<"parseJson", Issue<"parseJson", never>>>
+				MergeIssues<I, Issues<Issue<"parseJson", never>>>
 			>;
 		} catch {
 			return toDecodeResult(
@@ -433,10 +431,7 @@ export class Codec<
 					ok: false,
 				},
 				this.isAsync,
-			) as DecodeResult<
-				T,
-				MergeIssues<I, Issues<"parseJson", Issue<"parseJson", never>>>
-			>;
+			) as DecodeResult<T, MergeIssues<I, Issues<Issue<"parseJson", never>>>>;
 		}
 	}
 
@@ -470,7 +465,7 @@ export class Codec<
 		value: In,
 	): DecodeResult<
 		string,
-		MergeIssues<I, Issues<"serializeJson", Issue<"serializeJson", never>>>
+		MergeIssues<I, Issues<Issue<"serializeJson", never>>>
 	> {
 		const encoded = this.encodeValue(value);
 
@@ -478,12 +473,12 @@ export class Codec<
 			result: Result<Resolved<T>, I>,
 		): Result<
 			string,
-			MergeIssues<I, Issues<"serializeJson", Issue<"serializeJson", never>>>
+			MergeIssues<I, Issues<Issue<"serializeJson", never>>>
 		> => {
 			if (!result.ok) {
 				return result as Result<
 					string,
-					MergeIssues<I, Issues<"serializeJson", Issue<"serializeJson", never>>>
+					MergeIssues<I, Issues<Issue<"serializeJson", never>>>
 				>;
 			}
 
@@ -495,10 +490,7 @@ export class Codec<
 						issues: createIssues(
 							"serializeJson",
 							"issue.failedToEncode",
-						) as MergeIssues<
-							I,
-							Issues<"serializeJson", Issue<"serializeJson", never>>
-						>,
+						) as MergeIssues<I, Issues<Issue<"serializeJson", never>>>,
 						ok: false,
 					};
 				}
@@ -509,10 +501,7 @@ export class Codec<
 					issues: createIssues(
 						"serializeJson",
 						"issue.failedToEncode",
-					) as MergeIssues<
-						I,
-						Issues<"serializeJson", Issue<"serializeJson", never>>
-					>,
+					) as MergeIssues<I, Issues<Issue<"serializeJson", never>>>,
 					ok: false,
 				};
 			}
@@ -523,7 +512,7 @@ export class Codec<
 			this.isAsync,
 		) as DecodeResult<
 			string,
-			MergeIssues<I, Issues<"serializeJson", Issue<"serializeJson", never>>>
+			MergeIssues<I, Issues<Issue<"serializeJson", never>>>
 		>;
 	}
 
@@ -580,16 +569,16 @@ export class Codec<
  * Applies another decoder to the decoded value.
  * @template T
  * @template U
- * @template {Issues<TypeOf<T>>} I
- * @template {Issues<TypeOf<U>>} J
+ * @template {IssuesOfType<TypeOf<T>>} I
+ * @template {IssuesOfType<TypeOf<U>>} J
  * @param {(value: Resolved<T>) => Awaitable<IDecoder<U, J>>} nextFunc
  * @returns {IDecoder<U, I | J>}
  */
 function andThenFunc<
 	T,
 	U,
-	I extends Issues = Issues<TypeOf<T>>,
-	J extends Issues = Issues<TypeOf<U>>,
+	I extends Issues = IssuesOfType<TypeOf<T>>,
+	J extends Issues = IssuesOfType<TypeOf<U>>,
 >(
 	this: Codec<T, I, boolean, unknown>,
 	nextFunc: (value: Resolved<T>) => Awaitable<IDecoder<U, J>>,
@@ -613,8 +602,8 @@ function andThenFunc<
  * Applies another decoder to the decoded value.
  * @template T
  * @template U
- * @template {Issues<TypeOf<T>>} I
- * @template {Issues<TypeOf<U>>} J
+ * @template {IssuesOfType<TypeOf<T>>} I
+ * @template {IssuesOfType<TypeOf<U>>} J
  * @param {Awaitable<IDecoder<U, J>>} nextDecoder
  * @param {unknown} value
  * @returns {Awaitable<Result<U, I | J>>}
@@ -622,8 +611,8 @@ function andThenFunc<
 function andThenHelper<
 	T,
 	U,
-	I extends Issues = Issues<TypeOf<T>>,
-	J extends Issues = Issues<TypeOf<U>>,
+	I extends Issues = IssuesOfType<TypeOf<T>>,
+	J extends Issues = IssuesOfType<TypeOf<U>>,
 >(
 	this: Codec<T, I, boolean, unknown>,
 	nextDecoder: Awaitable<IDecoder<U, J>>,
@@ -634,7 +623,7 @@ function andThenHelper<
 	) as Result<U, I | J>;
 }
 
-function mapFunc<T, U, I extends Issues = Issues<TypeOf<T>>>(
+function mapFunc<T, U, I extends Issues = IssuesOfType<TypeOf<T>>>(
 	this: Codec<T, I, boolean, unknown>,
 	_mapFunc: (value: Resolved<T>) => Awaitable<U>,
 ): (value: unknown) => Awaitable<Result<U, I>> {
@@ -676,7 +665,6 @@ const typeOf = (value: unknown): TypeKeys => {
 const booleanDecoder = new Codec<
 	boolean,
 	Issues<
-		"boolean",
 		Issue<
 			"boolean",
 			"issue.unexpectedType",
@@ -703,12 +691,12 @@ const booleanDecoder = new Codec<
  * A decoder that always fails with the given message and issues.
  * @template {string} T - The type of the message.
  * @param {T} message - The message to fail with.
- * @returns {DecodeFunction<never, Issues<"failed", Issue<"failed", T, never>>>} A decoder that always fails with the given message and issues.
+ * @returns {DecodeFunction<never, Issues<Issue<"failed", T, never>>>} A decoder that always fails with the given message and issues.
  */
 const decodeFailedFunc =
 	<T extends string>(
 		message: T,
-	): DecodeFunction<never, Issues<"failed", Issue<"failed", T, never>>> =>
+	): DecodeFunction<never, Issues<Issue<"failed", T, never>>> =>
 	() => {
 		return {
 			issues: createIssues("failed", message),
@@ -718,11 +706,11 @@ const decodeFailedFunc =
 
 /**
  * A decoder that always fails with the given message and issues.
- * @returns {DecodeFunction<never, Issues<"failed", Issue<"failed", "issue.failedToDecode", never>>>} A decoder that always fails with the given message and issues.
+ * @returns {DecodeFunction<never, Issues<Issue<"failed", "issue.failedToDecode", never>>>} A decoder that always fails with the given message and issues.
  */
 const failedDecoder = new Codec<
 	never,
-	Issues<"failed", Issue<"failed", "issue.failedToDecode", never>>
+	Issues<Issue<"failed", "issue.failedToDecode", never>>
 >(
 	decodeFailedFunc("issue.failedToDecode"),
 	undefined,
@@ -735,7 +723,6 @@ const failedDecoder = new Codec<
 const integerDecoder = new Codec<
 	number,
 	Issues<
-		"integer",
 		Issue<
 			"integer",
 			"issue.unexpectedType",
@@ -779,7 +766,6 @@ const integerDecoder = new Codec<
 const numberDecoder = new Codec<
 	number,
 	Issues<
-		"number",
 		Issue<
 			"number",
 			"issue.unexpectedType",
@@ -808,7 +794,6 @@ const numberDecoder = new Codec<
 const stringDecoder = new Codec<
 	string,
 	Issues<
-		"string",
 		Issue<
 			"string",
 			"issue.unexpectedType",
@@ -997,7 +982,7 @@ const decodeOneOrMoreFunc =
 /**
  * Creates a decoder that accepts a single literal value.
  * @param {T} expected - The literal value to accept.
- * @returns {DecodeFunction<T, Issues<"literal", Issue<"literal", "issue.unexpectedType", { expected: LiteralTypeKey<T>; received: TypeKeys }> | Issue<"literal", "issue.unexpectedValue", { expected: T; received: Primitive }>>>} A decoder that accepts the given literal value.
+ * @returns {DecodeFunction<T, Issues< Issue<"literal", "issue.unexpectedType", { expected: LiteralTypeKey<T>; received: TypeKeys }> | Issue<"literal", "issue.unexpectedValue", { expected: T; received: Primitive }>>>} A decoder that accepts the given literal value.
  */
 const decodeLiteralFunc =
 	<T extends Primitive>(
@@ -1005,7 +990,6 @@ const decodeLiteralFunc =
 	): DecodeFunction<
 		T,
 		Issues<
-			"literal",
 			| Issue<
 					"literal",
 					"issue.unexpectedType",
@@ -1541,7 +1525,7 @@ const decodeTupleHelper = <
  * @template T - The type of the tuple.
  * @template U - The type of the decoders.
  * @param {U} decoders - The decoders for the tuple elements.
- * @returns {DecodeFunction<TupleDecodeResponse<U>, Issues<"tuple", Issue<"tuple:length", "issue.invalidArrayLength", { expected: number; received: number }> | Issue<"tuple:type", "issue.unexpectedType", { expected: "type.array"; received: TypeKeys }>> | TupleDecodeIssues<U, Issue<"tuple", string>>>} A decoder that decodes a tuple.
+ * @returns {DecodeFunction<TupleDecodeResponse<U>, TupleDecodeIssues<U, Issue<"tuple:elements", "issue.invalidArrayElements", undefined> | Issue<"tuple:length", "issue.invalidArrayLength", { expected: number; received: number }> | Issue<"tuple:type", "issue.unexpectedType", { expected: "type.array"; received: TypeKeys }>>>} A decoder that decodes a tuple.
  */
 const decodeTupleFunc =
 	<T extends unknown[], U extends Array<IDecoder<unknown>> | TupleDecoders<T>>(
@@ -1644,10 +1628,7 @@ const decodeUnionHelper = <U extends Array<IDecoder<unknown>>>(
 			"union",
 			"issue.invalidUnion",
 			undefined,
-			issues as Issues<
-				"union",
-				Issue<"union", "issue.invalidUnion", undefined>
-			>,
+			issues as Issues<Issue<"union", "issue.invalidUnion", undefined>>,
 		) as unknown as UnionDecodeIssues<
 			U,
 			Issue<"union", "issue.invalidUnion", undefined>
@@ -1764,12 +1745,11 @@ export function at<
 
 /**
  * A decoder for booleans.
- * @returns {IDecoder<boolean, Issues<"boolean", Issue<"boolean", "issue.unexpectedType", { expected: "type.boolean"; received: TypeKeys }>>>}
+ * @returns {IDecoder<boolean, Issues< Issue<"boolean", "issue.unexpectedType", { expected: "type.boolean"; received: TypeKeys }>>>}
  */
 export function boolean(): IDecoder<
 	boolean,
 	Issues<
-		"boolean",
 		Issue<
 			"boolean",
 			"issue.unexpectedType",
@@ -1784,36 +1764,36 @@ export function boolean(): IDecoder<
  * Create a decoder that always fails with the given message.
  * @template {IssueMessageKeys | string} T - The message.
  * @param {T} message - The issue message. A built-in key such as `"issue.failedToDecode"` is formatted; any other string is used as written.
- * @returns {IDecoder<never, Issues<"failed", Issue<"failed", T, never>>>} A decoder that always fails with the given message.
+ * @returns {IDecoder<never, Issues<Issue<"failed", T, never>>>} A decoder that always fails with the given message.
  */
 export function failed<T extends IssueMessageKeys | (string & {})>(
 	message: T,
-): IDecoder<never, Issues<"failed", Issue<"failed", T, never>>>;
+): IDecoder<never, Issues<Issue<"failed", T, never>>>;
 /**
  * Create a decoder that always fails with `"issue.failedToDecode"`.
- * @returns {IDecoder<never, Issues<"failed", Issue<"failed", "issue.failedToDecode", never>>>} A decoder that always fails with `"issue.failedToDecode"`.
+ * @returns {IDecoder<never, Issues<Issue<"failed", "issue.failedToDecode", never>>>} A decoder that always fails with `"issue.failedToDecode"`.
  */
 export function failed(): IDecoder<
 	never,
-	Issues<"failed", Issue<"failed", "issue.failedToDecode", never>>
+	Issues<Issue<"failed", "issue.failedToDecode", never>>
 >;
 /**
  * Create a decoder that always fails with the given message.
  * @template {IssueMessageKeys | string} [T="issue.failedToDecode"] - The message.
  * @param {T} [message="issue.failedToDecode"] - The issue message. Defaults to `"issue.failedToDecode"`.
- * @returns {IDecoder<never, Issues<"failed", Issue<"failed", T, never>>>} A decoder that always fails with the given message.
+ * @returns {IDecoder<never, Issues<Issue<"failed", T, never>>>} A decoder that always fails with the given message.
  */
 export function failed<
 	T extends IssueMessageKeys | (string & {}) = "issue.failedToDecode",
->(message?: T): IDecoder<never, Issues<"failed", Issue<"failed", T, never>>> {
+>(message?: T): IDecoder<never, Issues<Issue<"failed", T, never>>> {
 	if (message == null)
 		return failedDecoder as IDecoder<
 			never,
-			Issues<"failed", Issue<"failed", T, never>>,
+			Issues<Issue<"failed", T, never>>,
 			false
 		>;
 
-	return new Codec<never, Issues<"failed", Issue<"failed", T, never>>, false>(
+	return new Codec<never, Issues<Issue<"failed", T, never>>, false>(
 		decodeFailedFunc(message),
 		undefined,
 		staticSchemaDescriptor(neverSchema),
@@ -1924,12 +1904,11 @@ export function index<
 /**
  * A decoder for integers.
  *
- * @returns {IDecoder<number, Issues<"integer", Issue<"integer", "issue.unexpectedType", { expected: "type.number"; received: TypeKeys }>>>} A decoder for integers.
+ * @returns {IDecoder<number, Issues< Issue<"integer", "issue.unexpectedType", { expected: "type.number"; received: TypeKeys }>>>} A decoder for integers.
  */
 export function int(): IDecoder<
 	number,
 	Issues<
-		"integer",
 		Issue<
 			"integer",
 			"issue.unexpectedType",
@@ -1983,14 +1962,13 @@ export function lazy<T, I extends Issues = Issues>(
  *
  * @template {Primitive} T The type of the value.
  * @param {T} expected The literal value to accept.
- * @returns {IDecoder<T, Issues<"literal", Issue<"literal", "issue.unexpectedType", { expected: LiteralTypeKey<T>; received: TypeKeys }> | Issue<"literal", "issue.unexpectedValue", { expected: T; received: Primitive }>>>} A decoder that accepts the given literal value.
+ * @returns {IDecoder<T, Issues< Issue<"literal", "issue.unexpectedType", { expected: LiteralTypeKey<T>; received: TypeKeys }> | Issue<"literal", "issue.unexpectedValue", { expected: T; received: Primitive }>>>} A decoder that accepts the given literal value.
  */
 export function literal<T extends Primitive>(
 	expected: T,
 ): IDecoder<
 	T,
 	Issues<
-		"literal",
 		| Issue<
 				"literal",
 				"issue.unexpectedType",
@@ -2038,7 +2016,7 @@ export function map<
  * Create a decoder that makes a decoder nullable.
  *
  * @template T The type of the value.
- * @template {Issues<TypeOf<T>>} I The type of the issues.
+ * @template {IssuesOfType<TypeOf<T>>} I The type of the issues.
  * @param {IDecoder<T, I>} decoder The decoder to make nullable.
  * @returns {IDecoder<NullableDecodeResponse<T>, I>} A decoder that accepts either the original value or null.
  */
@@ -2068,12 +2046,11 @@ export function nullable<
 /**
  * A decoder for numbers.
  *
- * @returns {IDecoder<number, Issues<"number", Issue<"number", "issue.unexpectedType", { expected: "type.number"; received: TypeKeys }>>>} A decoder for numbers.
+ * @returns {IDecoder<number, Issues< Issue<"number", "issue.unexpectedType", { expected: "type.number"; received: TypeKeys }>>>} A decoder for numbers.
  */
 export function number(): IDecoder<
 	number,
 	Issues<
-		"number",
 		Issue<
 			"number",
 			"issue.unexpectedType",
@@ -2187,7 +2164,7 @@ export function oneOrMore<T, U extends IDecoder<T> = IDecoder<T>>(
  * Create a decoder that makes a decoder optional.
  *
  * @template T The type of the value.
- * @template {Issues<TypeOf<T>>} I The type of the issues.
+ * @template {IssuesOfType<TypeOf<T>>} I The type of the issues.
  * @param {IDecoder<T, I>} decoder The decoder to make optional.
  * @returns {IDecoder<OptionalDecodeResponse<T>, I>} A decoder that accepts either the original value or undefined.
  */
@@ -2292,12 +2269,11 @@ export function replaceSchema<T, I extends Issues>(
 /**
  * A decoder for strings.
  *
- * @returns {IDecoder<string, Issues<"string", Issue<"string", "issue.unexpectedType", { expected: "type.string"; received: TypeKeys }>>>} A decoder for strings.
+ * @returns {IDecoder<string, Issues< Issue<"string", "issue.unexpectedType", { expected: "type.string"; received: TypeKeys }>>>} A decoder for strings.
  */
 export function string(): IDecoder<
 	string,
 	Issues<
-		"string",
 		Issue<
 			"string",
 			"issue.unexpectedType",
@@ -2329,7 +2305,7 @@ export function succeed<T>(value: T): IDecoder<T, never> {
  * @template T The type of the tuple.
  * @template {Array<IDecoder<unknown>> | TupleDecoders<T>} U The type of the decoders.
  * @param {...U} decoders The decoders for each tuple element.
- * @returns {IDecoder<TupleDecodeResponse<U>, Issues<"tuple", Issue<"tuple:length", "issue.invalidArrayLength", { expected: number; received: number }> | Issue<"tuple:type", "issue.unexpectedType", { expected: "type.array"; received: TypeKeys }>> | TupleDecodeIssues<U>>} A decoder for the tuple.
+ * @returns {IDecoder<TupleDecodeResponse<U>, TupleDecodeIssues<U, Issue<"tuple:elements", "issue.invalidArrayElements", undefined> | Issue<"tuple:length", "issue.invalidArrayLength", { expected: number; received: number }> | Issue<"tuple:type", "issue.unexpectedType", { expected: "type.array"; received: TypeKeys }>>>} A decoder for the tuple.
  */
 export function tuple<
 	T extends unknown[],
