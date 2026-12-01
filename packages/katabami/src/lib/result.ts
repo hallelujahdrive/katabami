@@ -17,8 +17,8 @@ type SerializedResultInput =
 
 /**
  * Restores a {@link Result} from {@link serializeResult}.
- * {@link flattenIssues} brands the failure list, so typed issue paths come back
- * without a generic. After `JSON.parse`, pass the decoder or encoder:
+ * Paths on the flattened failure list rebuild typed issue paths without a
+ * generic. After `JSON.parse`, pass the decoder or encoder:
  * `deserializeResult<typeof decoder>(parsed)`.
  *
  * @template {CodecWithIssues} D - Decoder or encoder used to restore typed issue paths.

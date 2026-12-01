@@ -11,7 +11,7 @@ import {
 	decoder as katabamiDecoder,
 } from "../src";
 
-const { array, object, string } = katabamiDecoder;
+const { array, int, object, record, string, tuple, union } = katabamiDecoder;
 
 describe("unflattenIssues", () => {
 	test("restores nested object paths from flattened issues without a generic", () => {
@@ -135,6 +135,92 @@ describe("unflattenIssues", () => {
 		const restored = unflattenIssues(flattenIssues(result.issues));
 
 		expectTypeOf(getIssueMessage(restored[0])).toEqualTypeOf<
+			FormattedIssue | undefined
+		>();
+	});
+
+	test("restores union members as a tuple", () => {
+		const decoder = union(
+			object({ city: string(), name: string() }),
+			object({ age: int() }),
+		);
+		const result = decoder.decodeValue({ city: true, name: 1 });
+		if (result.ok) return;
+
+		const restored = unflattenIssues(flattenIssues(result.issues));
+
+		expectTypeOf(restored).toExtend<readonly unknown[]>();
+		expectTypeOf(restored["length"]).toEqualTypeOf<2>();
+		expectTypeOf(getIssueMessage(restored)).toEqualTypeOf<
+			FormattedIssue | undefined
+		>();
+		expectTypeOf(getIssueMessage(restored[0])).toEqualTypeOf<
+			FormattedIssue | undefined
+		>();
+		expectTypeOf(getIssueMessage(restored[0]?.city)).toEqualTypeOf<
+			FormattedIssue | undefined
+		>();
+		expectTypeOf(getIssueMessage(restored[0]?.name)).toEqualTypeOf<
+			FormattedIssue | undefined
+		>();
+		expectTypeOf(getIssueMessage(restored[1]?.age)).toEqualTypeOf<
+			FormattedIssue | undefined
+		>();
+
+		type FirstHasAge = "age" extends keyof NonNullable<(typeof restored)[0]>
+			? true
+			: false;
+		expectTypeOf<FirstHasAge>().toEqualTypeOf<false>();
+	});
+
+	test("restores a union nested in an object", () => {
+		const decoder = object({
+			union: union(string(), int(), object({ foo: string() })),
+		});
+		const result = decoder.decodeValue({ union: { foo: 1 } });
+		if (result.ok) return;
+
+		const restored = unflattenIssues(flattenIssues(result.issues));
+		type Members = NonNullable<(typeof restored)["union"]>;
+
+		expectTypeOf<Members>().toExtend<readonly unknown[]>();
+		expectTypeOf<Members["length"]>().toEqualTypeOf<3>();
+		expectTypeOf(getIssueMessage(restored.union?.[2])).toEqualTypeOf<
+			FormattedIssue | undefined
+		>();
+		expectTypeOf(getIssueMessage(restored.union?.[2]?.foo)).toEqualTypeOf<
+			FormattedIssue | undefined
+		>();
+
+		type FirstHasFoo = "foo" extends keyof NonNullable<Members[0]>
+			? true
+			: false;
+		expectTypeOf<FirstHasFoo>().toEqualTypeOf<false>();
+	});
+
+	test("keeps tuple indexes and record keys distinct from unions", () => {
+		const tuples = tuple(string(), int());
+		const tupleResult = tuples.decodeValue([1, "nope"]);
+		if (tupleResult.ok) return;
+
+		const restoredTuple = unflattenIssues(flattenIssues(tupleResult.issues));
+		type TupleIsArray = typeof restoredTuple extends readonly unknown[]
+			? true
+			: false;
+		expectTypeOf<TupleIsArray>().toEqualTypeOf<false>();
+		expectTypeOf(getIssueMessage(restoredTuple[0])).toEqualTypeOf<
+			FormattedIssue | undefined
+		>();
+		expectTypeOf(getIssueMessage(restoredTuple[1])).toEqualTypeOf<
+			FormattedIssue | undefined
+		>();
+
+		const records = record(string(), object({ name: string() }));
+		const recordResult = records.decodeValue({ a: { name: 1 } });
+		if (recordResult.ok) return;
+
+		const restoredRecord = unflattenIssues(flattenIssues(recordResult.issues));
+		expectTypeOf(getIssueMessage(restoredRecord.a?.name)).toEqualTypeOf<
 			FormattedIssue | undefined
 		>();
 	});

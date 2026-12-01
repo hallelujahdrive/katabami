@@ -335,8 +335,9 @@ const value = k.unwrapResult(decoder.decodeValue({ foo: { bar: "ok" } }));
 
 `flattenIssues` turns that tree into Standard Schema `{ message, path }[]`.
 Pass a formatter as the second argument to format messages while flattening.
-The flattened list keeps the source issues type, so `unflattenIssues` can
-rebuild typed paths without a generic. Messages stay pre-formatted.
+Those paths stay literal types, so `unflattenIssues` can rebuild the tree
+without a generic. A union comes back as an array of members. Messages stay
+pre-formatted.
 
 ```ts
 import * as k from "katabami";
