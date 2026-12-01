@@ -81,7 +81,7 @@ export interface Decoder<
 	 * Applies another decoder to the decoded value (sync nextFunc).
 	 *
 	 * @template U The type of the decoded value.
-	 * @template {Issues<U>} J The type of the issues of the other decoder.
+	 * @template {Issues} J The type of the issues of the other decoder.
 	 * @param {(value: T | Resolved<T>) => Decoder<U, J>} nextFunc The function to apply the next decoder to the decoded value.
 	 * @returns {Decoder<U, MergeIssues<I, J>, S>} A new decoder that applies the other decoder to the decoded value.
 	 */
@@ -93,7 +93,7 @@ export interface Decoder<
 	 * Applies another decoder to the decoded value (async nextFunc).
 	 *
 	 * @template U The type of the decoded value.
-	 * @template {Issues<U>} J The type of the issues of the other decoder.
+	 * @template {Issues} J The type of the issues of the other decoder.
 	 * @param {(value: T | Resolved<T>) => Promise<Decoder<U, J>>} nextFunc The function to apply the next decoder to the decoded value.
 	 * @returns {Decoder<Promise<Resolved<U>>, MergeIssues<I, J>, S>} A new decoder that applies the other decoder to the decoded value.
 	 */
@@ -115,14 +115,11 @@ export interface Decoder<
 	 * When T is Promise, returns Promise; otherwise returns Result.
 	 *
 	 * @param {string} value The string to decode as T.
-	 * @returns {DecodeResult<T, MergeIssues<I, Issues<"parseJson", Issue<"parseJson", never>>>>} The decoded value or an error with issues.
+	 * @returns {DecodeResult<T, MergeIssues<I, Issues<Issue<"parseJson", never>>>>} The decoded value or an error with issues.
 	 */
 	decodeString(
 		value: string,
-	): DecodeResult<
-		T,
-		MergeIssues<I, Issues<"parseJson", Issue<"parseJson", never>>>
-	>;
+	): DecodeResult<T, MergeIssues<I, Issues<Issue<"parseJson", never>>>>;
 
 	/**
 	 * Decode a value as T.

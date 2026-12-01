@@ -677,7 +677,6 @@ describe("Decoder", () => {
 		test("nested union flattens issues", () => {
 			type UnionIssue = Issue<"union", "issue.invalidUnion", undefined>;
 			type LiteralIssue<Expected extends string> = Issues<
-				"literal",
 				Issue<
 					"literal",
 					"issue.unexpectedValue",
@@ -749,7 +748,7 @@ describe("Decoder", () => {
 		describe("catch", () => {
 			test("fixed", () => {
 				const _decoder = int().catch<
-					Issues<"custom", Issue<"custom", "Custom issue", undefined>>
+					Issues<Issue<"custom", "Custom issue", undefined>>
 				>(() => {
 					return {
 						issues: createIssues("custom", "Custom issue"),

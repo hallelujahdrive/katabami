@@ -78,8 +78,8 @@ class IssueMessage<
  * @param {T} type - The type of the issue.
  * @param {Msg} message - The message of the issue.
  * @param {Vars} vars - The variables of the issue.
- * @param {Issues<T, Issue<T, Msg, Vars>>} issues - The issues to add the issue to.
- * @returns {Issues<T, Issue<T, Msg, Vars>>} The issues with the new issue.
+ * @param {Issues<Issue<T, Msg, Vars>>} issues - The issues to add the issue to.
+ * @returns {Issues<Issue<T, Msg, Vars>>} The issues with the new issue.
  */
 export function createIssues<
 	T extends IssueType,
@@ -91,8 +91,8 @@ export function createIssues<
 	type: T,
 	message: Msg,
 	vars: undefined | Vars,
-	issues: Issues<T, Issue<T, Msg, Vars>>,
-): Issues<T, Issue<T, Msg, Vars>>;
+	issues: Issues<Issue<T, Msg, Vars>>,
+): Issues<Issue<T, Msg, Vars>>;
 /**
  * Creates issues.
  * @template T - The type of the issues.
@@ -101,7 +101,7 @@ export function createIssues<
  * @param {T} type - The type of the issues.
  * @param {Msg} message - The message of the issue.
  * @param {Vars} [vars] - The variables of the issue.
- * @returns {Issues<T, Issue<T, Msg, Vars>>} The issues.
+ * @returns {Issues<Issue<T, Msg, Vars>>} The issues.
  */
 export function createIssues<
 	T extends IssueType,
@@ -109,7 +109,7 @@ export function createIssues<
 		| IssueMessageKeys
 		| (string & {}),
 	Vars extends Record<string, Primitive | TypeKeys> | undefined = undefined,
->(type: T, message: Msg, vars?: Vars): Issues<T, Issue<T, Msg, Vars>>;
+>(type: T, message: Msg, vars?: Vars): Issues<Issue<T, Msg, Vars>>;
 export function createIssues<
 	T extends IssueType,
 	const Msg extends IssueMessageKeys | (string & {}) =
@@ -120,9 +120,9 @@ export function createIssues<
 	type: T,
 	message: Msg,
 	vars?: Vars,
-	issues?: Issues<T, Issue<T, Msg, Vars>>,
-): Issues<T, Issue<T, Msg, Vars>> {
-	const _issues = issues ?? ({} as Issues<T, Issue<T, Msg, Vars>>);
+	issues?: Issues<Issue<T, Msg, Vars>>,
+): Issues<Issue<T, Msg, Vars>> {
+	const _issues = issues ?? ({} as Issues<Issue<T, Msg, Vars>>);
 
 	const issueMessage = new IssueMessage(type, message, vars);
 

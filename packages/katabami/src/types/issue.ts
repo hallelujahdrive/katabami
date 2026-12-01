@@ -34,7 +34,11 @@ export type FlattenedIssues<I extends Issues = Issues> = ReadonlyArray<{
 export type FormattedIssue = Issue<"formatted", string, undefined>;
 
 /**
- * The issue type.
+ * Failure metadata attached to an issues tree.
+ * `getIssueMessage` reads it back off the tree.
+ *
+ * Leaf decoders carry this metadata as `Issues<Issue<"string", "message">>`.
+ * The issue type is written once; {@link Issues} derives the tree from it.
  */
 export interface Issue<
 	T extends IssueType = IssueType,
@@ -78,23 +82,30 @@ export type IssueLabelOf<T> = T extends infer U
 	: never;
 
 /**
- * The issues type.
+ * Issues tree labeled with `I`.
+ *
+ * The shape follows `I["type"]`: `"union"` is an array, `"array" | "object" |
+ * "record"` is an object, and every other type is an empty leaf. The issue
+ * type is written once:
+ * `Decoder<string, Issues<Issue<"string", "message">>>`.
+ *
+ * `result.issues` is this tree. Message metadata stays on the label and is
+ * read with `getIssueMessage`.
  */
-export type Issues<
-	T extends IssueType = IssueType,
-	I extends Issue = Issue,
-> = _Issues<
-	T extends "union"
-		? readonly IssuesObject[]
-		: T extends "array" | "object" | "record"
-			? IssuesObject
-			: Record<never, never>,
-	I
->;
+export type Issues<I extends Issue = Issue> = IssuesOfType<I["type"], I>;
 
 export interface IssuesObject {
 	readonly [key: string]: IssuesObject | readonly IssuesObject[] | undefined;
 }
+
+/**
+ * Coarse issues tree for an {@link IssueType}, labeled with `I`.
+ * {@link Issues} is this tree when the label is already an {@link Issue}.
+ */
+export type IssuesOfType<
+	T extends IssueType = IssueType,
+	I extends Issue = Issue,
+> = _Issues<IssueShape<T>, I>;
 
 /**
  * Issue types
@@ -186,6 +197,12 @@ type HasDistinctKeys<T> = [T] extends [never]
 	: [T extends unknown ? keyof T : never] extends [keyof T]
 		? false
 		: true;
+
+type IssueShape<T extends IssueType> = T extends "union"
+	? readonly IssuesObject[]
+	: T extends "array" | "object" | "record"
+		? IssuesObject
+		: Record<never, never>;
 
 type MergeIssuesKeyOf<K> = K extends symbol
 	? never

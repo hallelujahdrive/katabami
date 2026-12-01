@@ -7,7 +7,6 @@ import {
 	getIssueMessage,
 	type Issue,
 	type Issues,
-	type IssueType,
 	type ObjectDecodeIssues,
 	type Primitive,
 	type RecordDecodeIssues,
@@ -66,7 +65,7 @@ type ExtractIssue<I> = I extends infer U
 								infer Issue
 						  >
 						? Issue
-						: U extends Issues<IssueType, infer Issue>
+						: U extends Issues<infer Issue>
 							? Issue
 							: U extends Issue<infer _, infer __, infer ___>
 								? U
@@ -565,11 +564,7 @@ describe("decode issues", () => {
 				IssueVars<
 					ExtractIssue<
 						typeof _decoder extends Decoder<unknown, infer I>
-							? | I
-								| Issues<
-										"parseJson",
-										Issue<"parseJson", "issue.failedToDecode", never>
-								  >
+							? I | Issues<Issue<"parseJson", "issue.failedToDecode", never>>
 							: never
 					>
 				>
@@ -580,11 +575,7 @@ describe("decode issues", () => {
 			>().toExtend<
 				ExtractIssue<
 					typeof _decoder extends Decoder<unknown, infer I>
-						? | I
-							| Issues<
-									"parseJson",
-									Issue<"parseJson", "issue.failedToDecode", never>
-							  >
+						? I | Issues<Issue<"parseJson", "issue.failedToDecode", never>>
 						: never
 				>
 			>();
