@@ -29,8 +29,7 @@ export function toStandardJsonSchema<T>(
 					return toJsonSchema(decoder, options);
 				},
 				output(options) {
-					// CodecSchema describes accepted input values; map/andThen keep that shape.
-					return toJsonSchema(decoder, options);
+					return toJsonSchema(decoder, { ...options, io: "output" });
 				},
 			},
 		},

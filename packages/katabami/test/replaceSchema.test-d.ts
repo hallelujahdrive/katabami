@@ -24,7 +24,7 @@ describe("replaceSchema", () => {
 			IssuesFromDecoder<ReturnType<typeof string>>
 		>();
 		expectTypeOf<SchemaAsyncOf<typeof decoder>>().toEqualTypeOf<false>();
-		expectTypeOf(decoder.getSchema()).toEqualTypeOf<CodecSchema>();
+		expectTypeOf(decoder.getInputSchema()).toEqualTypeOf<CodecSchema>();
 	});
 
 	test("keeps async decode and makes schema sync", () => {
@@ -48,7 +48,36 @@ describe("replaceSchema", () => {
 		);
 
 		expectTypeOf<SchemaAsyncOf<typeof decoder>>().toEqualTypeOf<false>();
-		expectTypeOf(decoder.getSchema()).toEqualTypeOf<CodecSchema>();
+		expectTypeOf(decoder.getInputSchema()).toEqualTypeOf<CodecSchema>();
+		expectTypeOf(decoder.getOutputSchema()).toEqualTypeOf<CodecSchema>();
+	});
+
+	test("replacing both sides of an async schema is sync", () => {
+		const decoder = replaceSchema(
+			lazy(() => Promise.resolve(object({ name: string() }))),
+			{
+				input: { kind: "string" },
+				output: { kind: "string" },
+			},
+		);
+
+		expectTypeOf<SchemaAsyncOf<typeof decoder>>().toEqualTypeOf<false>();
+		expectTypeOf(decoder.getOutputSchema()).toEqualTypeOf<CodecSchema>();
+	});
+
+	test("replacing one side of an async schema stays async", () => {
+		const decoder = replaceSchema(
+			lazy(() => Promise.resolve(object({ name: string() }))),
+			{ output: { kind: "string" } },
+		);
+
+		expectTypeOf<SchemaAsyncOf<typeof decoder>>().toEqualTypeOf<true>();
+		expectTypeOf(decoder.getInputSchema()).toEqualTypeOf<
+			Promise<CodecSchema>
+		>();
+		expectTypeOf(decoder.getOutputSchema()).toEqualTypeOf<
+			Promise<CodecSchema>
+		>();
 	});
 
 	test("is not exported from katabami", () => {

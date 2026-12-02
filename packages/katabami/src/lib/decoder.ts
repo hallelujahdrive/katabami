@@ -7,6 +7,7 @@ import type {
 	CatchFunction,
 	CodecIssue,
 	CodecSchema,
+	CodecSchemaOverride,
 	DecodeResult,
 	Err,
 	FieldDecodeIssues,
@@ -49,6 +50,7 @@ import type {
 	UnionDecoders,
 } from "../types";
 import { isRecord } from "../utils";
+import { OutputSchemaAccessError } from "./error";
 import { createIssues, flattenIssues, getIssueMessage } from "./issue";
 
 /**
@@ -74,7 +76,19 @@ type LiteralTypeKey<T> = `type.${T extends null
 
 type SchemaDecoder = IDecoder<unknown, CodecIssue, boolean>;
 
-type SchemaDescriptor = () => Awaitable<CodecSchema>;
+type SchemaDescriptor = {
+	readonly input: () => Awaitable<CodecSchema>;
+	readonly output: () => Awaitable<CodecSchema>;
+};
+
+const inaccessibleOutputSchema = (): never => {
+	throw new OutputSchemaAccessError();
+};
+
+const pairedSchemaDescriptor = (
+	input: () => Awaitable<CodecSchema>,
+	output: () => Awaitable<CodecSchema> = input,
+): SchemaDescriptor => ({ input, output });
 
 const booleanSchema = { kind: "boolean" } as const satisfies CodecSchema;
 const integerSchema = { kind: "integer" } as const satisfies CodecSchema;
@@ -203,93 +217,168 @@ const resolveAwaitablePairs = <K, T>(
 		),
 	);
 
-const arraySchemaDescriptor =
-	(decoder: SchemaDecoder): SchemaDescriptor =>
-	() =>
-		mapAwaitable(decoder.getSchema(), (schema) => arraySchema(schema));
+const arraySchemaDescriptor = (
+	decoder: SchemaDecoder,
+	minItems?: number,
+): SchemaDescriptor =>
+	pairedSchemaDescriptor(
+		() =>
+			mapAwaitable(decoder.getInputSchema(), (schema) =>
+				arraySchema(schema, minItems),
+			),
+		() =>
+			mapAwaitable(decoder.getOutputSchema(), (schema) =>
+				arraySchema(schema, minItems),
+			),
+	);
 
-const fieldSchemaDescriptor =
-	(key: string, decoder: SchemaDecoder): SchemaDescriptor =>
-	() =>
-		mapAwaitable(decoder.getSchema(), (schema) => fieldSchema(key, schema));
+const fieldSchemaDescriptor = (
+	key: string,
+	decoder: SchemaDecoder,
+): SchemaDescriptor =>
+	pairedSchemaDescriptor(
+		() =>
+			mapAwaitable(decoder.getInputSchema(), (schema) =>
+				fieldSchema(key, schema),
+			),
+		() => decoder.getOutputSchema(),
+	);
 
-const indexSchemaDescriptor =
-	(index: number, decoder: SchemaDecoder): SchemaDescriptor =>
-	() =>
-		mapAwaitable(decoder.getSchema(), (schema) => indexSchema(index, schema));
+const indexSchemaDescriptor = (
+	index: number,
+	decoder: SchemaDecoder,
+): SchemaDescriptor =>
+	pairedSchemaDescriptor(
+		() =>
+			mapAwaitable(decoder.getInputSchema(), (schema) =>
+				indexSchema(index, schema),
+			),
+		() => decoder.getOutputSchema(),
+	);
 
-const lazySchemaDescriptor =
-	(lazyFunc: () => Awaitable<SchemaDecoder>): SchemaDescriptor =>
-	() =>
-		flatMapAwaitable(lazyFunc(), (decoder) => decoder.getSchema());
+const lazySchemaDescriptor = (
+	lazyFunc: () => Awaitable<SchemaDecoder>,
+): SchemaDescriptor => {
+	let cached: Awaitable<SchemaDecoder> | undefined;
+	const resolveDecoder = () => {
+		cached ??= lazyFunc();
 
-const mapSchemaDescriptor =
-	(decoders: readonly SchemaDecoder[]): SchemaDescriptor =>
-	() =>
-		mapAwaitable(
-			allAwaitable(decoders.map((decoder) => decoder.getSchema())),
-			(schemas) => mapSchema(schemas),
-		);
-
-const nullableSchemaDescriptor =
-	(decoder: SchemaDecoder): SchemaDescriptor =>
-	() =>
-		mapAwaitable(decoder.getSchema(), (schema) => nullableSchema(schema));
-
-const objectSchemaDescriptor =
-	(decoders: Readonly<Record<string, SchemaDecoder>>): SchemaDescriptor =>
-	() => {
-		const entries = Object.entries(decoders).map(([key, decoder]) =>
-			mapAwaitable(decoder.getSchema(), (schema) => [key, schema] as const),
-		);
-
-		return mapAwaitable(allAwaitable(entries), (resolved) =>
-			objectSchema(Object.fromEntries(resolved)),
-		);
+		return cached;
 	};
 
-const oneOrMoreSchemaDescriptor =
-	(decoder: SchemaDecoder): SchemaDescriptor =>
-	() =>
-		mapAwaitable(decoder.getSchema(), (schema) => arraySchema(schema, 1));
+	return pairedSchemaDescriptor(
+		() =>
+			flatMapAwaitable(resolveDecoder(), (decoder) => decoder.getInputSchema()),
+		() =>
+			flatMapAwaitable(resolveDecoder(), (decoder) =>
+				decoder.getOutputSchema(),
+			),
+	);
+};
 
-const optionalSchemaDescriptor =
-	(decoder: SchemaDecoder): SchemaDescriptor =>
-	() =>
-		mapAwaitable(decoder.getSchema(), (schema) => optionalSchema(schema));
-
-const recordSchemaDescriptor =
-	(key: SchemaDecoder, value: SchemaDecoder): SchemaDescriptor =>
-	() =>
+const mapSchemaDescriptor = (
+	decoders: readonly SchemaDecoder[],
+): SchemaDescriptor =>
+	pairedSchemaDescriptor(() =>
 		mapAwaitable(
-			allAwaitable([key.getSchema(), value.getSchema()]),
-			(schemas) => {
-				const [keySchema, valueSchema] = schemas as [CodecSchema, CodecSchema];
+			allAwaitable(decoders.map((decoder) => decoder.getInputSchema())),
+			(schemas) => mapSchema(schemas),
+		),
+	);
 
-				return recordSchema(keySchema, valueSchema);
-			},
-		);
+const nullableSchemaDescriptor = (decoder: SchemaDecoder): SchemaDescriptor =>
+	pairedSchemaDescriptor(
+		() =>
+			mapAwaitable(decoder.getInputSchema(), (schema) =>
+				nullableSchema(schema),
+			),
+		() =>
+			mapAwaitable(decoder.getOutputSchema(), (schema) =>
+				nullableSchema(schema),
+			),
+	);
 
-const staticSchemaDescriptor =
-	(schema: CodecSchema): SchemaDescriptor =>
-	() =>
-		schema;
+const objectPropertiesSchema = (
+	decoders: Readonly<Record<string, SchemaDecoder>>,
+	select: (decoder: SchemaDecoder) => Awaitable<CodecSchema>,
+): Awaitable<CodecSchema> => {
+	const entries = Object.entries(decoders).map(([key, decoder]) =>
+		mapAwaitable(select(decoder), (schema) => [key, schema] as const),
+	);
 
-const tupleSchemaDescriptor =
-	(decoders: readonly SchemaDecoder[]): SchemaDescriptor =>
-	() =>
-		mapAwaitable(
-			allAwaitable(decoders.map((decoder) => decoder.getSchema())),
-			(schemas) => tupleSchema(schemas),
-		);
+	return mapAwaitable(allAwaitable(entries), (resolved) =>
+		objectSchema(Object.fromEntries(resolved)),
+	);
+};
 
-const unionSchemaDescriptor =
-	(decoders: readonly SchemaDecoder[]): SchemaDescriptor =>
-	() =>
-		mapAwaitable(
-			allAwaitable(decoders.map((decoder) => decoder.getSchema())),
-			(schemas) => unionSchema(schemas),
-		);
+const objectSchemaDescriptor = (
+	decoders: Readonly<Record<string, SchemaDecoder>>,
+): SchemaDescriptor =>
+	pairedSchemaDescriptor(
+		() =>
+			objectPropertiesSchema(decoders, (decoder) => decoder.getInputSchema()),
+		() =>
+			objectPropertiesSchema(decoders, (decoder) => decoder.getOutputSchema()),
+	);
+
+const optionalSchemaDescriptor = (decoder: SchemaDecoder): SchemaDescriptor =>
+	pairedSchemaDescriptor(
+		() =>
+			mapAwaitable(decoder.getInputSchema(), (schema) =>
+				optionalSchema(schema),
+			),
+		() =>
+			mapAwaitable(decoder.getOutputSchema(), (schema) =>
+				optionalSchema(schema),
+			),
+	);
+
+const recordSchemaDescriptor = (
+	key: SchemaDecoder,
+	value: SchemaDecoder,
+): SchemaDescriptor => {
+	const resolve = (
+		select: (decoder: SchemaDecoder) => Awaitable<CodecSchema>,
+	): Awaitable<CodecSchema> =>
+		mapAwaitable(allAwaitable([select(key), select(value)]), (schemas) => {
+			const [keySchema, valueSchema] = schemas as [CodecSchema, CodecSchema];
+
+			return recordSchema(keySchema, valueSchema);
+		});
+
+	return pairedSchemaDescriptor(
+		() => resolve((decoder) => decoder.getInputSchema()),
+		() => resolve((decoder) => decoder.getOutputSchema()),
+	);
+};
+
+const staticSchemaDescriptor = (schema: CodecSchema): SchemaDescriptor =>
+	pairedSchemaDescriptor(() => schema);
+
+const listSchemaDescriptor = (
+	decoders: readonly SchemaDecoder[],
+	combine: (schemas: readonly CodecSchema[]) => CodecSchema,
+): SchemaDescriptor =>
+	pairedSchemaDescriptor(
+		() =>
+			mapAwaitable(
+				allAwaitable(decoders.map((decoder) => decoder.getInputSchema())),
+				combine,
+			),
+		() =>
+			mapAwaitable(
+				allAwaitable(decoders.map((decoder) => decoder.getOutputSchema())),
+				combine,
+			),
+	);
+
+const tupleSchemaDescriptor = (
+	decoders: readonly SchemaDecoder[],
+): SchemaDescriptor => listSchemaDescriptor(decoders, tupleSchema);
+
+const unionSchemaDescriptor = (
+	decoders: readonly SchemaDecoder[],
+): SchemaDescriptor => listSchemaDescriptor(decoders, unionSchema);
 
 /**
  * Creates a decoder that always succeeds with the given value.
@@ -359,12 +448,24 @@ export class Codec<
 	 */
 	public static replaceSchema<U, J extends CodecIssue, In = unknown>(
 		decoder: Codec<U, J, boolean, In>,
-		schema: CodecSchema,
-	): Codec<U, J, false, In> {
-		return new Codec<U, J, false, In>(
+		schema: CodecSchema | CodecSchemaOverride,
+	): Codec<U, J, boolean, In> {
+		const inputSchema = "kind" in schema ? schema : schema.input;
+		const outputSchema = "kind" in schema ? schema : schema.output;
+
+		return new Codec<U, J, boolean, In>(
 			decoder.decodeFunc,
 			decoder.cacheFunc,
-			staticSchemaDescriptor(schema),
+			{
+				input:
+					inputSchema === undefined
+						? decoder.schemaDescriptor.input
+						: () => inputSchema,
+				output:
+					outputSchema === undefined
+						? decoder.schemaDescriptor.output
+						: () => outputSchema,
+			},
 			decoder.isAsync,
 		);
 	}
@@ -387,7 +488,10 @@ export class Codec<
 				) => Awaitable<IDecoder<unknown, CodecIssue>>,
 			) as DecodeFunction<U, MergeIssues<AsIssues<I>, AsIssues<J>>>,
 			undefined,
-			this.schemaDescriptor,
+			{
+				input: this.schemaDescriptor.input,
+				output: inaccessibleOutputSchema,
+			},
 			this.isAsync ||
 				returnsPromise(nextFunc as unknown as (value: never) => unknown),
 		);
@@ -541,8 +645,15 @@ export class Codec<
 	/**
 	 * Returns the minimal schema describing the values this decoder accepts.
 	 */
-	public getSchema(): SchemaResult<S> {
-		return this.schemaDescriptor() as SchemaResult<S>;
+	public getInputSchema(): SchemaResult<S> {
+		return this.schemaDescriptor.input() as SchemaResult<S>;
+	}
+
+	/**
+	 * Returns the schema of values this decoder produces.
+	 */
+	public getOutputSchema(): SchemaResult<S> {
+		return this.schemaDescriptor.output() as SchemaResult<S>;
 	}
 
 	/**
@@ -557,7 +668,10 @@ export class Codec<
 				_mapFunc as (value: unknown) => unknown,
 			) as DecodeFunction<U, AsIssues<I>>,
 			undefined,
-			this.schemaDescriptor,
+			{
+				input: this.schemaDescriptor.input,
+				output: inaccessibleOutputSchema,
+			},
 			this.isAsync ||
 				returnsPromise(_mapFunc as unknown as (value: never) => unknown),
 		);
@@ -2157,7 +2271,7 @@ export function oneOrMore<T, U extends IDecoder<T> = IDecoder<T>>(
 	>(
 		decodeOneOrMoreFunc(decoder),
 		undefined,
-		oneOrMoreSchemaDescriptor(decoder),
+		arraySchemaDescriptor(decoder, 1),
 		isDecoderAsync(decoder),
 	);
 }
@@ -2246,21 +2360,36 @@ export function record<
 }
 
 /**
- * Replaces the accepted-value schema of a decoder.
+ * Replaces the input schema, the output schema, or both.
  *
  * Intended for plugin authors. Import from `katabami/dev`. Decode behavior is
- * unchanged; `map` / `andThen` / `catch` keep the replaced schema.
+ * unchanged. Pass a {@link CodecSchema} to set both sides. Pass
+ * `{ input, output }` to set them separately; omit a side to keep the current
+ * schema. `map` and `andThen` keep the input schema and make the output schema
+ * inaccessible again.
  *
  * @template T The type of the decoded value.
  * @template {Issues} I The type of the issues.
  * @param {IDecoder<T, I, boolean>} decoder The decoder whose schema to replace.
- * @param {CodecSchema} schema The accepted-value schema to use.
- * @returns {IDecoder<T, I, false>} A decoder with the same decode behavior and the given schema.
+ * @param {CodecSchema | CodecSchemaOverride} schema The schema or schemas to use.
+ * @returns {IDecoder<T, I, boolean>} A decoder with the same decode behavior and the given schema.
  */
 export function replaceSchema<T, I extends CodecIssue>(
 	decoder: IDecoder<T, I, boolean>,
 	schema: CodecSchema,
-): IDecoder<T, I, false> {
+): IDecoder<T, I, false>;
+export function replaceSchema<T, I extends CodecIssue>(
+	decoder: IDecoder<T, I, boolean>,
+	schema: { readonly input: CodecSchema; readonly output: CodecSchema },
+): IDecoder<T, I, false>;
+export function replaceSchema<T, I extends CodecIssue, S extends boolean>(
+	decoder: IDecoder<T, I, S>,
+	schema: CodecSchemaOverride,
+): IDecoder<T, I, S>;
+export function replaceSchema<T, I extends CodecIssue, S extends boolean>(
+	decoder: IDecoder<T, I, S>,
+	schema: CodecSchema | CodecSchemaOverride,
+): IDecoder<T, I, boolean> {
 	if (!(decoder instanceof Codec)) {
 		throw new TypeError("Expected a Katabami Decoder");
 	}

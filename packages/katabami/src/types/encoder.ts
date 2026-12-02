@@ -90,7 +90,16 @@ export interface Encoder<
 	/**
 	 * Returns the minimal schema describing the values this encoder accepts.
 	 */
-	getSchema(): SchemaResult<S>;
+	getInputSchema(): SchemaResult<S>;
+
+	/**
+	 * Returns the schema of values this encoder produces.
+	 * For most encoders this matches {@link getInputSchema}.
+	 * `field`, `index`, and `at` return the inner encoder's output schema.
+	 * Throws when `map` or `andThen` has made the output schema inaccessible.
+	 * When schema resolution is async, returns Promise; otherwise returns CodecSchema.
+	 */
+	getOutputSchema(): SchemaResult<S>;
 
 	/**
 	 * Apply a mapping function to the encoded value.

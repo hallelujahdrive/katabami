@@ -19,10 +19,13 @@ const isCodecSchema = (value: unknown): value is CodecSchema =>
 const isDecoder = (value: unknown): value is AnyDecoder =>
 	typeof value === "object" &&
 	value !== null &&
-	"getSchema" in value &&
-	typeof (value as { getSchema: unknown }).getSchema === "function";
+	"getInputSchema" in value &&
+	typeof (value as { getInputSchema: unknown }).getInputSchema === "function";
 
-const resolveSchema = (input: AnyDecoder | CodecSchema): CodecSchema => {
+const resolveSchema = (
+	input: AnyDecoder | CodecSchema,
+	io: "input" | "output",
+): CodecSchema => {
 	if (isCodecSchema(input) && !isDecoder(input)) {
 		return input;
 	}
@@ -31,11 +34,12 @@ const resolveSchema = (input: AnyDecoder | CodecSchema): CodecSchema => {
 		throw new TypeError("Expected a Katabami Decoder or CodecSchema");
 	}
 
-	const schema = input.getSchema();
+	const schema =
+		io === "output" ? input.getOutputSchema() : input.getInputSchema();
 
 	if (schema instanceof Promise) {
 		throw new Error(
-			"Async CodecSchema is not supported by toJsonSchema; resolve getSchema() first",
+			"Async CodecSchema is not supported by toJsonSchema; resolve getInputSchema() first",
 		);
 	}
 
@@ -77,7 +81,7 @@ const withSchemaUri = (
  * Converts a Katabami decoder or {@link CodecSchema} to JSON Schema.
  *
  * @param {AnyDecoder | CodecSchema} input - A decoder or its accepted-value schema.
- * @param {StandardJSONSchemaV1.Options | ToJsonSchemaOptions} options - Conversion options. Defaults to `draft-2020-12`.
+ * @param {StandardJSONSchemaV1.Options | ToJsonSchemaOptions} options - Conversion options. Defaults to `draft-2020-12` and the input schema.
  * @returns {JsonSchema} The JSON Schema.
  */
 export function toJsonSchema(
@@ -85,7 +89,8 @@ export function toJsonSchema(
 	options: StandardJSONSchemaV1.Options | ToJsonSchemaOptions = {},
 ): JsonSchema {
 	const target = assertSupportedTarget(options.target ?? "draft-2020-12");
-	const schema = resolveSchema(input);
+	const io = "io" in options ? (options.io ?? "input") : "input";
+	const schema = resolveSchema(input, io);
 
 	return withSchemaUri(convertSchema(schema, target), target);
 }

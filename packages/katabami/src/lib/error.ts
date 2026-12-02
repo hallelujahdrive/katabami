@@ -14,3 +14,16 @@ export class CodecError<T extends Issues>
 		this.name = "CodecError";
 	}
 }
+
+/**
+ * Thrown when reading an output schema that `map` or `andThen` made inaccessible.
+ */
+export class OutputSchemaAccessError extends Error {
+	constructor() {
+		super(
+			"Cannot read the output schema after map or andThen. Use replaceSchema to set an output schema.",
+		);
+
+		this.name = "OutputSchemaAccessError";
+	}
+}

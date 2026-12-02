@@ -4,7 +4,7 @@ JSON Schema generation for [Katabami](https://github.com/hallelujahdrive/katabam
 decoders. Also implements
 [Standard JSON Schema](https://standardschema.dev/json-schema).
 
-Converts a decoder (or `getSchema()` output) to JSON Schema. Targets:
+Converts a decoder (or `getInputSchema()` output) to JSON Schema. Targets:
 `draft-2020-12` (default), `draft-07`, `openapi-3.0`.
 
 ## Install
@@ -39,12 +39,16 @@ toStandardJsonSchema(decoder)["~standard"].jsonSchema.input({
 });
 ```
 
-Async `getSchema()` is not supported by `toJsonSchema`. Resolve the schema
+Async `getInputSchema()` is not supported by `toJsonSchema`. Resolve the schema
 first, then convert.
 
-`CodecSchema` from `getSchema()` describes accepted **input**. `map` /
-`andThen` do not change that shape. Optional constraint fields (`format`,
-`pattern`, `minLength`, `minimum`, `maxItems`, …) are converted automatically.
+`getInputSchema()` is the accepted **input**. `getOutputSchema()` is the produced
+value. For most codecs they match. `field`, `index`, and `at` use the inner
+codec's schema as output. `map` and `andThen` make the output schema
+inaccessible. `toJsonSchema(decoder, { io: "output" })` and
+`toStandardJsonSchema(decoder)["~standard"].jsonSchema.output()` use that
+output schema. Optional constraint fields (`format`, `pattern`, `minLength`,
+`minimum`, `maxItems`, …) are converted automatically.
 
 ## Documentation
 
