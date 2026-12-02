@@ -24,7 +24,8 @@ import { defaultFormatter } from "./format";
 const weakMap = new WeakMap<object, Issue>();
 
 /**
- * Issues reused when {@link createIssues} is called with the same arguments.
+ * Issues reused for identical {@link createIssues} arguments or identical
+ * unflattened trees.
  */
 const issuesByKey = new Map<string, object>();
 
@@ -33,6 +34,11 @@ const issuesByKey = new Map<string, object>();
  * Nested issues are compared by this id.
  */
 const issueIds = new WeakMap<object, number>();
+
+/**
+ * Formatted messages reused by {@link unflattenIssues}.
+ */
+const formattedMessages = new Map<string, FormattedIssue>();
 
 type IssueGroup = {
 	children: NormalizedIssue[];
@@ -194,6 +200,7 @@ export function getIssueMessage<T extends object>(
 /**
  * Rebuilds an Issues tree from flattened Standard Schema issues and restores
  * WeakMap entries so getIssueMessage can read the pre-formatted messages.
+ * Matching flattened issues reuse an existing {@link Issues} tree.
  *
  * Paths on the flattened list restore the tree, including a union tuple.
  * A decoder or encoder generic is still accepted for untyped arrays:
@@ -260,9 +267,7 @@ function buildIssueNode(
 	const result: Record<string, UnflattenedIssues> = {};
 	assignIssueChildren(result, children, depth);
 
-	if (message != null) setFormattedMessage(result, message);
-
-	return result as UnflattenedIssues;
+	return reuseFormattedIssues(message, result) as UnflattenedIssues;
 }
 
 /**
@@ -302,10 +307,12 @@ function buildIssuesAt(
 			.slice(1)
 			.map((member) => buildIssueNode(member.message, member.children, depth));
 
-		setFormattedMessage(restored, head.message);
 		assignIssueChildren(restored, [...leading, ...head.children], depth);
 
-		return restored as unknown as UnflattenedIssues;
+		return reuseFormattedIssues(
+			head.message,
+			restored,
+		) as unknown as UnflattenedIssues;
 	}
 
 	return buildIssueNode(
@@ -364,6 +371,27 @@ function createIssuesKey(
 	if (encodedTree == null) return undefined;
 
 	return encodeList([type, message, encodedVars, encodedTree]);
+}
+
+function encodeArrayExtras(issues: readonly unknown[]): string | undefined {
+	const extras: string[] = [];
+	const keys = Object.keys(issues)
+		.filter((key) => !isArrayIndex(key, issues.length))
+		.sort(comparePropertyKeys);
+
+	for (const key of keys) {
+		const child = (issues as unknown as Record<string, unknown>)[key];
+		if (child == null) {
+			extras.push(encodeList([key, ""]));
+			continue;
+		}
+
+		const id = childId(child);
+		if (id == null) return undefined;
+		extras.push(encodeList([key, id]));
+	}
+
+	return encodeList(extras);
 }
 
 function encodeIssuesTree(issues: object | undefined): string | undefined {
@@ -473,6 +501,35 @@ function flattenIssuesHelper(
 	return flattenedIssues;
 }
 
+function formattedIssuesKey(
+	message: string | undefined,
+	issues: object,
+): string | undefined {
+	const encodedTree = encodeIssuesTree(issues);
+	if (encodedTree == null) return undefined;
+
+	const extras = Array.isArray(issues) ? encodeArrayExtras(issues) : "";
+	if (extras == null) return undefined;
+
+	return encodeList([
+		"formatted",
+		message ?? "",
+		message == null ? "0" : "1",
+		encodedTree,
+		extras,
+	]);
+}
+
+function isArrayIndex(key: string, length: number): boolean {
+	const index = Number(key);
+	return (
+		Number.isInteger(index) &&
+		index >= 0 &&
+		index < length &&
+		String(index) === key
+	);
+}
+
 function normalizeIssuePath(
 	path: StandardSchemaV1.Issue["path"],
 ): readonly string[] {
@@ -491,6 +548,31 @@ function normalizePathSegment(
 	return String(segment);
 }
 
-function setFormattedMessage(issues: object, message: string): void {
-	weakMap.set(issues, new FormattedIssueMessage(message));
+function reuseFormattedIssues<T extends object>(
+	message: string | undefined,
+	issues: T,
+): T {
+	const key = formattedIssuesKey(message, issues);
+	if (key != null) {
+		const cached = issuesByKey.get(key);
+		if (cached != null) return cached as T;
+	}
+
+	if (message != null) weakMap.set(issues, reuseFormattedMessage(message));
+
+	if (key != null) {
+		issueIds.set(issues, issuesByKey.size);
+		issuesByKey.set(key, issues);
+	}
+
+	return issues;
+}
+
+function reuseFormattedMessage(message: string): FormattedIssue {
+	const cached = formattedMessages.get(message);
+	if (cached != null) return cached;
+
+	const created = new FormattedIssueMessage(message);
+	formattedMessages.set(message, created);
+	return created;
 }

@@ -938,5 +938,109 @@ describe("issues", () => {
 				"nested failed",
 			);
 		});
+
+		test("reuses the same unflattened issues", () => {
+			const decoder = object({
+				bar: string(),
+				foo: string(),
+			});
+			const firstResult = decoder.decodeValue({ bar: true, foo: 1 });
+			const secondResult = decoder.decodeValue({ bar: true, foo: 1 });
+
+			expect(firstResult.ok).toBe(false);
+			expect(secondResult.ok).toBe(false);
+			if (firstResult.ok || secondResult.ok) return;
+
+			const first = unflattenIssues(flattenIssues(firstResult.issues));
+			const second = unflattenIssues(flattenIssues(secondResult.issues));
+
+			expect(second).toBe(first);
+			expect(second.bar).toBe(first.bar);
+			expect(second.foo).toBe(first.foo);
+			expect(second).not.toBe(firstResult.issues);
+			expect(getIssueMessage(second)?.message).toStrictEqual(
+				"One or more object properties failed validation.",
+			);
+			expect(getIssueMessage(second.foo)?.message).toStrictEqual(
+				"Expected string, but received number.",
+			);
+		});
+
+		test("reuses equal formatted leaves", () => {
+			const leaf = unflattenIssues([
+				{ message: "Expected string, but received number." },
+			]);
+			const nested = unflattenIssues([
+				{ message: "One or more object properties failed validation." },
+				{
+					message: "Expected string, but received number.",
+					path: ["bar"],
+				},
+				{
+					message: "Expected string, but received number.",
+					path: ["foo"],
+				},
+			]);
+
+			expect(nested.bar).toBe(leaf);
+			expect(nested.foo).toBe(leaf);
+			expect(getIssueMessage(nested.foo)).toBe(getIssueMessage(leaf));
+		});
+
+		test("reuses issues when path segments are normalized", () => {
+			const fromKey = unflattenIssues([
+				{ message: "nested failed", path: [{ key: "foo" }] },
+			]);
+			const fromString = unflattenIssues([
+				{ message: "nested failed", path: ["foo"] },
+			]);
+			const fromIndex = unflattenIssues([
+				{ message: "item failed", path: [0] },
+			]);
+			const fromIndexString = unflattenIssues([
+				{ message: "item failed", path: ["0"] },
+			]);
+
+			expect(fromString).toBe(fromKey);
+			expect(fromIndexString).toBe(fromIndex);
+		});
+
+		test("reuses object issues when flattened entries are reordered", () => {
+			const first = unflattenIssues([
+				{ message: "root" },
+				{ message: "a", path: ["a"] },
+				{ message: "b", path: ["b"] },
+			]);
+			const second = unflattenIssues([
+				{ message: "root" },
+				{ message: "b", path: ["b"] },
+				{ message: "a", path: ["a"] },
+			]);
+
+			expect(second).toBe(first);
+			expect(second.a).toBe(first.a);
+		});
+
+		test("does not reuse a different union member order", () => {
+			const forward = unflattenIssues([
+				{ message: "union" },
+				{ message: "string" },
+				{ message: "number" },
+			]);
+			const backward = unflattenIssues([
+				{ message: "union" },
+				{ message: "number" },
+				{ message: "string" },
+			]);
+			const again = unflattenIssues([
+				{ message: "union" },
+				{ message: "string" },
+				{ message: "number" },
+			]);
+
+			expect(forward).toBeInstanceOf(Array);
+			expect(again).toBe(forward);
+			expect(backward).not.toBe(forward);
+		});
 	});
 });
