@@ -118,7 +118,9 @@ if (!result.ok) {
 
 `katabami/dev` exports `replaceSchema` to attach accepted-value constraints
 (`format`, `pattern`, `minLength`, `minimum`, `maxItems`, …) without changing
-decode behavior. It is not part of the main `katabami` entry.
+decode behavior. It is not part of the main `katabami` entry. Pass a
+`CodecSchema` to set input and output together, or `{ input, output }` to set
+them separately.
 
 ```ts
 import * as k from "katabami";
@@ -132,7 +134,7 @@ export const date = () =>
         ? k.decoder.failed("Expected an ISO 8601 date-time.")
         : k.decoder.succeed(parsed);
     }),
-    { format: "date-time", kind: "string" },
+    { input: { format: "date-time", kind: "string" } },
   );
 ```
 

@@ -428,7 +428,8 @@ const decoder = k.decoder.string().catch(() => ({
 | `map(fn)`            | Transform a successful value      |
 | `andThen(fn)`        | Continue with another decoder     |
 | `catch(fn)`          | Recover or remap issues           |
-| `getSchema()`        | Accepted-value schema for plugins |
+| `getInputSchema()`   | Accepted-value schema for plugins |
+| `getOutputSchema()`  | Produced-value schema for plugins |
 
 ```ts
 import * as k from "katabami";
@@ -494,7 +495,7 @@ user["~standard"].validate(input, {
 
 ## JSON Schema
 
-`@katabami/json-schema` converts a decoder (or `getSchema()` output) to JSON
+`@katabami/json-schema` converts a decoder (or `getInputSchema()` output) to JSON
 Schema. Targets: `draft-2020-12` (default), `draft-07`, `openapi-3.0`.
 `toStandardJsonSchema` implements
 [Standard JSON Schema](https://standardschema.dev/json-schema).
@@ -522,17 +523,22 @@ toStandardJsonSchema(decoder)["~standard"].jsonSchema.input({
 });
 ```
 
-Async `getSchema()` is not supported by `toJsonSchema`. Resolve the schema
+Async `getInputSchema()` is not supported by `toJsonSchema`. Resolve the schema
 first, then convert.
 
-`CodecSchema` from `getSchema()` describes accepted **input**. `map` /
-`andThen` do not change that shape. Optional constraint fields (`format`,
-`pattern`, `minLength`, `minimum`, `maxItems`, …) are converted automatically.
+`getInputSchema()` is the accepted **input**. `getOutputSchema()` is the produced
+value. For most codecs they match. `field`, `index`, and `at` keep the
+container as input and use the inner codec's schema as output. `map` and
+`andThen` keep the input schema and make the output schema inaccessible
+(`OutputSchemaAccessError`). Optional constraint fields (`format`, `pattern`,
+`minLength`, `minimum`, `maxItems`, …) are converted automatically.
 
 ## Plugin authors
 
 `katabami/dev` exports `replaceSchema` to attach accepted-value constraints
 without changing decode behavior. It is not part of the main `katabami` entry.
+Pass a `CodecSchema` to set input and output together, or `{ input, output }`
+to set them separately. Omit a side to keep the current schema.
 
 ```ts
 import * as k from "katabami";
@@ -546,7 +552,7 @@ export const date = () =>
         ? k.decoder.failed("Expected an ISO 8601 date-time.")
         : k.decoder.succeed(parsed);
     }),
-    { format: "date-time", kind: "string" },
+    { input: { format: "date-time", kind: "string" } },
   );
 ```
 

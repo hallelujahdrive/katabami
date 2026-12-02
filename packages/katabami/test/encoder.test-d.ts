@@ -161,12 +161,14 @@ describe("Encoder", () => {
 		expectTypeOf<
 			Parameters<typeof encoded.encodeValue>[0]
 		>().toEqualTypeOf<unknown>();
-		expectTypeOf(encoded.getSchema()).toEqualTypeOf(decoded.getSchema());
+		expectTypeOf(encoded.getInputSchema()).toEqualTypeOf(
+			decoded.getInputSchema(),
+		);
 		expectTypeOf<Infer<typeof lazyEncoded>>().toEqualTypeOf<
 			Infer<typeof lazyDecoded>
 		>();
-		expectTypeOf(lazyEncoded.getSchema()).toEqualTypeOf(
-			lazyDecoded.getSchema(),
+		expectTypeOf(lazyEncoded.getInputSchema()).toEqualTypeOf(
+			lazyDecoded.getInputSchema(),
 		);
 	});
 

@@ -19,9 +19,10 @@ export type BooleanCodecSchema = {
 };
 
 /**
- * Minimal schema describing the values a codec accepts.
+ * Minimal schema describing values on one side of a codec.
+ * A codec keeps an input schema and an output schema. For most codecs they match.
  * Intended for plugins (e.g. JSON Schema generation).
- * Optional constraint fields (`format`, `minimum`, …) are input restrictions.
+ * Optional constraint fields (`format`, `minimum`, …) are value restrictions.
  */
 export type CodecSchema =
 	| ArrayCodecSchema
@@ -41,6 +42,20 @@ export type CodecSchema =
 	| TupleCodecSchema
 	| UnionCodecSchema
 	| UnknownCodecSchema;
+
+/**
+ * Replaces a codec's input schema, output schema, or both.
+ * Omit a side to keep the codec's current schema for that side.
+ */
+export type CodecSchemaOverride =
+	| {
+			readonly input: CodecSchema;
+			readonly output?: CodecSchema;
+	  }
+	| {
+			readonly input?: CodecSchema;
+			readonly output: CodecSchema;
+	  };
 
 /**
  * A codec that extracts a field from an object.

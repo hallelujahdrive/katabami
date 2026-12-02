@@ -366,6 +366,64 @@ describe("toStandardJsonSchema", () => {
 		});
 	});
 
+	test("uses the inner schema as field and at output", () => {
+		const field = toStandardJsonSchema(
+			k.decoder.field("name", k.decoder.string()),
+		);
+		const nested = toStandardJsonSchema(
+			k.decoder.at(["person", "name"], k.decoder.string()),
+		);
+
+		expect(
+			field["~standard"].jsonSchema.input({ target: "draft-2020-12" }),
+		).toEqual({
+			$schema: "https://json-schema.org/draft/2020-12/schema",
+			properties: {
+				name: { type: "string" },
+			},
+			required: ["name"],
+			type: "object",
+		});
+		expect(
+			field["~standard"].jsonSchema.output({ target: "draft-2020-12" }),
+		).toEqual({
+			$schema: "https://json-schema.org/draft/2020-12/schema",
+			type: "string",
+		});
+		expect(
+			nested["~standard"].jsonSchema.output({ target: "draft-2020-12" }),
+		).toEqual({
+			$schema: "https://json-schema.org/draft/2020-12/schema",
+			type: "string",
+		});
+		expect(
+			toJsonSchema(k.decoder.at(["person", "name"], k.decoder.string()), {
+				io: "output",
+			}),
+		).toEqual({
+			$schema: "https://json-schema.org/draft/2020-12/schema",
+			type: "string",
+		});
+	});
+
+	test("output schema is inaccessible after map and andThen", () => {
+		const mapped = k.decoder.string().map((value) => value.length);
+		const continued = mapped.andThen((length) => k.decoder.succeed(length));
+
+		expect(toJsonSchema(mapped)).toEqual({
+			$schema: "https://json-schema.org/draft/2020-12/schema",
+			type: "string",
+		});
+		expect(() => toJsonSchema(mapped, { io: "output" })).toThrow(
+			k.OutputSchemaAccessError,
+		);
+		expect(() =>
+			toStandardJsonSchema(continued)["~standard"].jsonSchema.output({
+				target: "draft-2020-12",
+			}),
+		).toThrow(k.OutputSchemaAccessError);
+	});
+
 	test("preserves Standard Schema validate", () => {
 		const schema = toStandardJsonSchema(k.decoder.string());
 		const ok = schema["~standard"].validate("hello");

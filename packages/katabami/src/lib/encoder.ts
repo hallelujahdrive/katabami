@@ -96,7 +96,10 @@ const passthroughField = <K extends string>(key: K) =>
 			return { ok: true as const, value: value[key] };
 		},
 		undefined,
-		() => ({ key, kind: "field", schema: unknownSchema }),
+		{
+			input: () => ({ key, kind: "field" as const, schema: unknownSchema }),
+			output: () => unknownSchema,
+		},
 	);
 
 const passthroughIndex = <N extends number>(index: N) =>
@@ -115,7 +118,14 @@ const passthroughIndex = <N extends number>(index: N) =>
 			return { ok: true as const, value: value[index] };
 		},
 		undefined,
-		() => ({ index, kind: "index", schema: unknownSchema }),
+		{
+			input: () => ({
+				index,
+				kind: "index" as const,
+				schema: unknownSchema,
+			}),
+			output: () => unknownSchema,
+		},
 	);
 
 type AtSelector<In> = {

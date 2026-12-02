@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { decoder, encoder, getIssueMessage } from "../src";
+import {
+	OutputSchemaAccessError,
+	decoder,
+	encoder,
+	getIssueMessage,
+} from "../src";
 
 describe("encoder", () => {
 	test("string encodes a string and rejects other types", () => {
@@ -137,6 +142,26 @@ describe("encoder", () => {
 
 		expect(upper.encodeValue("ada")).toEqual({ ok: true, value: "ADA" });
 		expect(upper.encodeString("ada")).toEqual({ ok: true, value: '"ADA"' });
+		expect(upper.getInputSchema()).toEqual({ kind: "string" });
+		expect(() => upper.getOutputSchema()).toThrow(OutputSchemaAccessError);
+	});
+
+	test("field output schema is the inner schema", () => {
+		const checked = encoder.field<{ name: string }>()("name", encoder.string());
+		const raw = encoder.field<{ name: string }>()("name");
+
+		expect(checked.getInputSchema()).toEqual({
+			key: "name",
+			kind: "field",
+			schema: { kind: "string" },
+		});
+		expect(checked.getOutputSchema()).toEqual({ kind: "string" });
+		expect(raw.getInputSchema()).toEqual({
+			key: "name",
+			kind: "field",
+			schema: { kind: "unknown" },
+		});
+		expect(raw.getOutputSchema()).toEqual({ kind: "unknown" });
 	});
 
 	test("from checks unknown input with a decoder", async () => {
@@ -146,7 +171,8 @@ describe("encoder", () => {
 		expect(name.encodeValue("Ada")).toEqual({ ok: true, value: "Ada" });
 		expect(name.encodeValue(1).ok).toBe(false);
 		expect(name.encodeString("Ada")).toEqual({ ok: true, value: '"Ada"' });
-		expect(name.getSchema()).toEqual({ kind: "string" });
+		expect(name.getInputSchema()).toEqual({ kind: "string" });
+		expect(name.getOutputSchema()).toEqual({ kind: "string" });
 		await expect(lazyName.encodeValue("Ada")).resolves.toEqual({
 			ok: true,
 			value: "Ada",

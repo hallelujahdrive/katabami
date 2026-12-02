@@ -12,16 +12,17 @@ import {
 const { array, int, lazy, object, record, string, succeed } = katabamiDecoder;
 
 type GetSchema<T extends Decoder<unknown, CodecIssue, boolean>> = ReturnType<
-	T["getSchema"]
+	T["getInputSchema"]
 >;
 
-describe("getSchema", () => {
+describe("getInputSchema", () => {
 	test("sync decoder", () => {
 		const _decoder = string();
 
 		expectTypeOf<SchemaAsyncOf<typeof _decoder>>().toEqualTypeOf<false>();
 		expectTypeOf<GetSchema<typeof _decoder>>().toEqualTypeOf<CodecSchema>();
-		expectTypeOf(_decoder.getSchema()).toEqualTypeOf<CodecSchema>();
+		expectTypeOf(_decoder.getInputSchema()).toEqualTypeOf<CodecSchema>();
+		expectTypeOf(_decoder.getOutputSchema()).toEqualTypeOf<CodecSchema>();
 	});
 
 	test("async decoder", () => {
@@ -34,7 +35,9 @@ describe("getSchema", () => {
 		expectTypeOf<GetSchema<typeof _decoder>>().toEqualTypeOf<
 			Promise<CodecSchema>
 		>();
-		expectTypeOf(_decoder.getSchema()).toEqualTypeOf<Promise<CodecSchema>>();
+		expectTypeOf(_decoder.getInputSchema()).toEqualTypeOf<
+			Promise<CodecSchema>
+		>();
 	});
 
 	test("array with async decode preserves sync schema", () => {
@@ -50,7 +53,7 @@ describe("getSchema", () => {
 		expectTypeOf<
 			SchemaResult<SchemaAsyncOf<typeof _decoder>>
 		>().toEqualTypeOf<CodecSchema>();
-		expectTypeOf(_decoder.getSchema()).toEqualTypeOf<CodecSchema>();
+		expectTypeOf(_decoder.getInputSchema()).toEqualTypeOf<CodecSchema>();
 	});
 
 	test("object with async decode preserves sync schema", () => {
@@ -64,7 +67,7 @@ describe("getSchema", () => {
 		});
 
 		expectTypeOf<SchemaAsyncOf<typeof _decoder>>().toEqualTypeOf<false>();
-		expectTypeOf(_decoder.getSchema()).toEqualTypeOf<CodecSchema>();
+		expectTypeOf(_decoder.getInputSchema()).toEqualTypeOf<CodecSchema>();
 	});
 
 	test("record with async decode preserves sync schema", () => {
@@ -78,6 +81,6 @@ describe("getSchema", () => {
 		);
 
 		expectTypeOf<SchemaAsyncOf<typeof _decoder>>().toEqualTypeOf<false>();
-		expectTypeOf(_decoder.getSchema()).toEqualTypeOf<CodecSchema>();
+		expectTypeOf(_decoder.getInputSchema()).toEqualTypeOf<CodecSchema>();
 	});
 });

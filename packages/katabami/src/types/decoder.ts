@@ -141,7 +141,16 @@ export interface Decoder<
 	 * Returns the minimal schema describing the values this decoder accepts.
 	 * When schema resolution is async, returns Promise; otherwise returns CodecSchema.
 	 */
-	getSchema(): SchemaResult<S>;
+	getInputSchema(): SchemaResult<S>;
+
+	/**
+	 * Returns the schema of values this decoder produces.
+	 * For most decoders this matches {@link getInputSchema}.
+	 * `field`, `index`, and `at` return the inner decoder's output schema.
+	 * Throws when `map` or `andThen` has made the output schema inaccessible.
+	 * When schema resolution is async, returns Promise; otherwise returns CodecSchema.
+	 */
+	getOutputSchema(): SchemaResult<S>;
 
 	/**
 	 * Apply a mapping function to the decoded value.
@@ -426,7 +435,7 @@ export type SchemaAsyncOf<D extends Decoder<unknown, CodecIssue, boolean>> =
 	D extends Decoder<unknown, CodecIssue, infer S> ? S : false;
 
 /**
- * The result type of a getSchema function.
+ * The result type of {@link Decoder.getInputSchema} and {@link Decoder.getOutputSchema}.
  */
 export type SchemaResult<S extends boolean = false> = S extends true
 	? Promise<CodecSchema>

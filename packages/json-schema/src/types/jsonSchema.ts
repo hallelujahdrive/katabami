@@ -9,6 +9,12 @@ export type JsonSchema = Record<string, unknown>;
  * Options for {@link toJsonSchema}.
  */
 export type ToJsonSchemaOptions = {
+	/**
+	 * Which codec schema to convert.
+	 * `"output"` throws when that schema is inaccessible.
+	 * @default "input"
+	 */
+	readonly io?: "input" | "output";
 	/** Explicit support for additional vendor-specific parameters, if needed. */
 	readonly libraryOptions?: Record<string, unknown> | undefined;
 	/**
