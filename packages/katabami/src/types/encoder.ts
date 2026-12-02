@@ -1,26 +1,33 @@
 import type { CatchFunction, DecodeResult, SchemaResult } from "./decoder";
 import type { TypeKeys } from "./format";
 import type { Resolved } from "./helpers";
-import type { _Issues, Issue, Issues, MergeIssues } from "./issue";
+import type {
+	_Issues,
+	AsIssues,
+	CodecIssue,
+	Issue,
+	Issues,
+	MergeIssues,
+} from "./issue";
 
 /**
  * Issues for an array encoder.
  */
 export type ArrayEncodeIssues<
-	E extends Encoder<unknown, unknown, Issues, boolean>,
+	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 	I extends Issue = Issue,
 > =
 	E extends Encoder<unknown, unknown, infer A, boolean>
-		? _Issues<{ readonly [key: number]: A } | undefined, I>
+		? _Issues<{ readonly [key: number]: AsIssues<A> } | undefined, I>
 		: never;
 
 /**
  * The response type of an array encoder.
  */
 export type ArrayEncodeResponse<
-	E extends Encoder<unknown, unknown, Issues, boolean>,
+	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 > =
-	E extends Encoder<unknown, infer A, Issues, boolean>
+	E extends Encoder<unknown, infer A, CodecIssue, boolean>
 		? A extends Resolved<A>
 			? A[]
 			: Promise<Resolved<A>[]>
@@ -34,28 +41,33 @@ export type ArrayEncodeResponse<
 export interface Encoder<
 	In,
 	Out = In,
-	I extends Issues = Issues,
+	I extends CodecIssue = Issues,
 	S extends boolean = false,
 > {
 	/**
 	 * Applies another encoder chosen from the encoded value.
 	 * The next encoder reads the original input.
 	 */
-	andThen<U, J extends Issues = Issues>(
+	andThen<U, J extends CodecIssue = Issues>(
 		nextFunc: (value: Resolved<Out>) => Encoder<In, U, J>,
-	): Encoder<In, U, MergeIssues<I, J>, S>;
+	): Encoder<In, U, MergeIssues<AsIssues<I>, AsIssues<J>>, S>;
 
 	/**
 	 * Applies another encoder chosen from the encoded value (async nextFunc).
 	 */
-	andThen<U, J extends Issues = Issues>(
+	andThen<U, J extends CodecIssue = Issues>(
 		nextFunc: (value: Resolved<Out>) => Promise<Encoder<In, U, J>>,
-	): Encoder<In, Promise<Resolved<U>>, MergeIssues<I, J>, S>;
+	): Encoder<
+		In,
+		Promise<Resolved<U>>,
+		MergeIssues<AsIssues<I>, AsIssues<J>>,
+		S
+	>;
 
 	/**
 	 * Catches and transforms issues during encoding.
 	 */
-	catch<J extends Issues>(
+	catch<J extends CodecIssue>(
 		catchFunc: CatchFunction<Out, I, J>,
 	): Encoder<In, Out, J, S>;
 
@@ -66,14 +78,14 @@ export interface Encoder<
 		value: In,
 	): EncodeResult<
 		string,
-		MergeIssues<I, Issues<Issue<"serializeJson", never>>>
+		MergeIssues<AsIssues<I>, Issues<Issue<"serializeJson", never>>>
 	>;
 
 	/**
 	 * Encode a typed value.
 	 * When Out is Promise, returns Promise; otherwise returns Result.
 	 */
-	encodeValue(value: In): EncodeResult<Out, I>;
+	encodeValue(value: In): EncodeResult<Out, AsIssues<I>>;
 
 	/**
 	 * Returns the minimal schema describing the values this encoder accepts.
@@ -104,7 +116,7 @@ export type EncoderAccepting<E, Value> = [Value] extends [EncoderInput<E>]
 /**
  * The result type of an encode function. Same shape as a decode result.
  */
-export type EncodeResult<T, I extends Issues> = DecodeResult<T, I>;
+export type EncodeResult<T, I> = DecodeResult<T, I>;
 
 /**
  * Skips the input check when the caller did not specify an input type.
@@ -117,19 +129,19 @@ export type EncoderForValue<In, Value, E> = [unknown] extends [In]
  * The input type of an encoder.
  */
 export type EncoderInput<E> =
-	E extends Encoder<infer In, unknown, Issues, boolean> ? In : never;
+	E extends Encoder<infer In, unknown, CodecIssue, boolean> ? In : never;
 
 /**
  * The issues type of an encoder.
  */
 export type EncoderIssues<E> =
-	E extends Encoder<unknown, unknown, infer I, boolean> ? I : never;
+	E extends Encoder<unknown, unknown, infer I, boolean> ? AsIssues<I> : never;
 
 /**
  * The output type of an encoder.
  */
 export type EncoderOutput<E> =
-	E extends Encoder<unknown, infer Out, Issues, boolean> ? Out : never;
+	E extends Encoder<unknown, infer Out, CodecIssue, boolean> ? Out : never;
 
 /**
  * Issues produced when a field encoder has no inner encoder.
@@ -147,7 +159,7 @@ export type FieldContainerIssues<K extends string> = _Issues<
  * Issues for a field encoder that validates with an inner encoder.
  */
 export type FieldEncodeIssues<
-	E extends Encoder<unknown, unknown, Issues, boolean>,
+	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 	K extends string,
 > = _Issues<
 	{ readonly [key in K]?: EncoderIssues<E> },
@@ -182,7 +194,7 @@ export type IndexContainerIssues<N extends number> = _Issues<
  * Issues for an index encoder that validates with an inner encoder.
  */
 export type IndexEncodeIssues<
-	E extends Encoder<unknown, unknown, Issues, boolean>,
+	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 	N extends number,
 > = _Issues<
 	{ readonly [K in N]?: EncoderIssues<E> },
@@ -205,10 +217,10 @@ export type IndexValue<T, N extends number> = N extends keyof T
  * The input shared by every encoder in a map.
  */
 export type IntersectEncoderInputs<
-	T extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 > = T extends readonly [
-	Encoder<infer A, unknown, Issues, boolean>,
-	...infer B extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	Encoder<infer A, unknown, CodecIssue, boolean>,
+	...infer B extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 ]
 	? A & IntersectEncoderInputs<B>
 	: unknown;
@@ -217,10 +229,10 @@ export type IntersectEncoderInputs<
  * Arguments passed to a map encoder's combine function.
  */
 export type MapEncodeFunctionParams<
-	T extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 > = T extends readonly [
-	Encoder<unknown, infer A, Issues, boolean>,
-	...infer B extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	Encoder<unknown, infer A, CodecIssue, boolean>,
+	...infer B extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 ]
 	? [Resolved<A>, ...MapEncodeFunctionParams<B>]
 	: [];
@@ -229,14 +241,14 @@ export type MapEncodeFunctionParams<
  * The issues type of a map encoder.
  */
 export type MapEncodeIssues<
-	T extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 > = T extends readonly [
 	Encoder<unknown, unknown, infer A, boolean>,
-	...infer B extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	...infer B extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 ]
-	? B extends readonly Encoder<unknown, unknown, Issues, boolean>[]
-		? A | MapEncodeIssues<B>
-		: A
+	? B extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[]
+		? AsIssues<A> | MapEncodeIssues<B>
+		: AsIssues<A>
 	: never;
 
 /**
@@ -249,7 +261,7 @@ export type NullableEncodeResponse<T> =
  * Object input. Keys whose encoder accepts `undefined` may be omitted.
  */
 export type ObjectEncodeInput<
-	U extends Record<string, Encoder<unknown, unknown, Issues, boolean>>,
+	U extends Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>,
 > = {
 	[
 		K in keyof U as undefined extends EncoderInput<U[K]> ? never : K
@@ -267,7 +279,7 @@ export type ObjectEncodeInput<
  * Issues for an object encoder.
  */
 export type ObjectEncodeIssues<
-	T extends Record<string, Encoder<unknown, unknown, Issues, boolean>>,
+	T extends Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>,
 	I extends Issue,
 > = _Issues<
 	{
@@ -280,16 +292,26 @@ export type ObjectEncodeIssues<
  * The response type of an object encoder.
  */
 export type ObjectEncodeResponse<
-	T extends Record<string, Encoder<unknown, unknown, Issues, boolean>>,
+	T extends Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>,
 > =
 	ObjectEncodersHavePromise<T> extends true
 		? Promise<{
-				[K in keyof T]: T[K] extends Encoder<unknown, infer A, Issues, boolean>
+				[K in keyof T]: T[K] extends Encoder<
+					unknown,
+					infer A,
+					CodecIssue,
+					boolean
+				>
 					? Resolved<A>
 					: never;
 			}>
 		: {
-				[K in keyof T]: T[K] extends Encoder<unknown, infer A, Issues, boolean>
+				[K in keyof T]: T[K] extends Encoder<
+					unknown,
+					infer A,
+					CodecIssue,
+					boolean
+				>
 					? A
 					: never;
 			};
@@ -298,16 +320,16 @@ export type ObjectEncodeResponse<
  * The encoders of an object, keyed by the input field type.
  */
 export type ObjectEncoders<T extends Record<string, unknown>> = {
-	[K in keyof T]-?: Encoder<T[K], unknown, Issues, boolean>;
+	[K in keyof T]-?: Encoder<T[K], unknown, CodecIssue, boolean>;
 };
 
 /**
  * The response type of a oneOrMore encoder.
  */
 export type OneOrMoreEncodeResponse<
-	E extends Encoder<unknown, unknown, Issues, boolean>,
+	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 > =
-	E extends Encoder<unknown, infer A, Issues, boolean>
+	E extends Encoder<unknown, infer A, CodecIssue, boolean>
 		? A extends Resolved<A>
 			? [A, ...A[]]
 			: Promise<[Resolved<A>, ...Resolved<A>[]]>
@@ -333,17 +355,17 @@ export type PathValue<T, K extends readonly string[]> = K extends readonly [
  * Whether an encoder resolves its schema asynchronously.
  */
 export type SchemaAsyncOfEncoder<
-	E extends Encoder<unknown, unknown, Issues, boolean>,
+	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 > = E extends Encoder<unknown, unknown, Issues, infer S> ? S : false;
 
 /**
  * The input of a tuple of encoders.
  */
 export type TupleEncodeInput<
-	T extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 > = T extends readonly [
-	Encoder<infer A, unknown, Issues, boolean>,
-	...infer B extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	Encoder<infer A, unknown, CodecIssue, boolean>,
+	...infer B extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 ]
 	? [A, ...TupleEncodeInput<B>]
 	: [];
@@ -352,7 +374,7 @@ export type TupleEncodeInput<
  * Issues for a tuple encoder.
  */
 export type TupleEncodeIssues<
-	T extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 	I extends Issue,
 > = _Issues<TupleEncodeIssueShape<T, []>, I>;
 
@@ -360,7 +382,7 @@ export type TupleEncodeIssues<
  * The response type of a tuple encoder.
  */
 export type TupleEncodeResponse<
-	T extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 > =
 	TupleEncodersHavePromise<T> extends true
 		? Promise<TupleEncodeResolved<T>>
@@ -370,10 +392,10 @@ export type TupleEncodeResponse<
  * The input of a union encoder.
  */
 export type UnionEncodeInput<
-	T extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 > = T extends readonly [
-	Encoder<infer A, unknown, Issues, boolean>,
-	...infer B extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	Encoder<infer A, unknown, CodecIssue, boolean>,
+	...infer B extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 ]
 	? A | UnionEncodeInput<B>
 	: never;
@@ -382,14 +404,14 @@ export type UnionEncodeInput<
  * The response type of a union encoder.
  */
 export type UnionEncodeResponse<
-	T extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 > =
 	UnionEncodersHavePromise<T> extends true
 		? Promise<UnionEncodeResolved<T>>
 		: UnionEncodeValues<T>;
 
 type ObjectEncodersHavePromise<
-	T extends Record<string, Encoder<unknown, unknown, Issues, boolean>>,
+	T extends Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>,
 > = T extends {
 	[K in keyof T]: T[K] extends Encoder<unknown, infer A, infer B, boolean>
 		? Encoder<unknown, Resolved<A>, B>
@@ -399,32 +421,31 @@ type ObjectEncodersHavePromise<
 	: true;
 
 type TupleEncodeIssueShape<
-	T extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 	Counter extends unknown[],
 > = T extends readonly [
 	Encoder<unknown, unknown, infer A, boolean>,
-	...infer B extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	...infer B extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 ]
-	? { readonly [key in Counter["length"]]?: A } & TupleEncodeIssueShape<
-			B,
-			[unknown, ...Counter]
-		>
+	? {
+			readonly [key in Counter["length"]]?: AsIssues<A>;
+		} & TupleEncodeIssueShape<B, [unknown, ...Counter]>
 	: Record<never, never>;
 
 type TupleEncodeResolved<
-	T extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 > = T extends readonly [
-	Encoder<unknown, infer A, Issues, boolean>,
-	...infer B extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	Encoder<unknown, infer A, CodecIssue, boolean>,
+	...infer B extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 ]
 	? [Resolved<A>, ...TupleEncodeResolved<B>]
 	: [];
 
 type TupleEncodersHavePromise<
-	T extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 > = T extends readonly [
-	Encoder<unknown, infer A, Issues, boolean>,
-	...infer B extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	Encoder<unknown, infer A, CodecIssue, boolean>,
+	...infer B extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 ]
 	? A extends Promise<unknown>
 		? true
@@ -432,28 +453,28 @@ type TupleEncodersHavePromise<
 	: false;
 
 type TupleEncodeValues<
-	T extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 > = T extends readonly [
-	Encoder<unknown, infer A, Issues, boolean>,
-	...infer B extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	Encoder<unknown, infer A, CodecIssue, boolean>,
+	...infer B extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 ]
 	? [A, ...TupleEncodeValues<B>]
 	: [];
 
 type UnionEncodeResolved<
-	T extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 > = T extends readonly [
-	Encoder<unknown, infer A, Issues, boolean>,
-	...infer B extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	Encoder<unknown, infer A, CodecIssue, boolean>,
+	...infer B extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 ]
 	? Resolved<A> | UnionEncodeResolved<B>
 	: never;
 
 type UnionEncodersHavePromise<
-	T extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 > = T extends readonly [
-	Encoder<unknown, infer A, Issues, boolean>,
-	...infer B extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	Encoder<unknown, infer A, CodecIssue, boolean>,
+	...infer B extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 ]
 	? A extends Promise<unknown>
 		? true
@@ -461,10 +482,10 @@ type UnionEncodersHavePromise<
 	: false;
 
 type UnionEncodeValues<
-	T extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 > = T extends readonly [
-	Encoder<unknown, infer A, Issues, boolean>,
-	...infer B extends readonly Encoder<unknown, unknown, Issues, boolean>[],
+	Encoder<unknown, infer A, CodecIssue, boolean>,
+	...infer B extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 ]
 	? A | UnionEncodeValues<B>
 	: never;

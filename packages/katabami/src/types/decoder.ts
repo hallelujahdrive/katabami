@@ -2,6 +2,8 @@ import type { TypeKeys } from "./format";
 import type { Awaitable, Resolved, UnionToTuple } from "./helpers";
 import type {
 	_Issues,
+	AsIssues,
+	CodecIssue,
 	FlattenedIssues,
 	Issue,
 	Issues,
@@ -20,7 +22,7 @@ export type ArrayDecodeIssues<
 	I extends Issue = Issue,
 > =
 	T extends Decoder<unknown, infer A>
-		? _Issues<{ readonly [key: number]: A } | undefined, I>
+		? _Issues<{ readonly [key: number]: AsIssues<A> } | undefined, I>
 		: never;
 
 /**
@@ -37,7 +39,7 @@ export type ArrayDecodeResponse<T extends Decoder<unknown>> =
  * The decoder produced by nested field access.
  */
 export type AtDecoder<
-	U extends Decoder<unknown, Issues, boolean>,
+	U extends Decoder<unknown, CodecIssue, boolean>,
 	K extends readonly string[],
 > = number extends K["length"]
 	? AtFieldDecoder<U, string>
@@ -51,9 +53,9 @@ export type AtDecoder<
 /**
  * The catch function for a decoder.
  */
-export type CatchFunction<T, I extends Issues, J extends Issues> = (
-	issues: I,
-) => Result<T, J>;
+export type CatchFunction<T, I extends CodecIssue, J extends CodecIssue> = (
+	issues: AsIssues<I>,
+) => Result<T, AsIssues<J>>;
 
 /**
  * The interface for a failed codec result.
@@ -67,68 +69,73 @@ export interface CodecErrorInterface<T extends Issues> extends Error {
  */
 export type CodecWithIssues =
 	| { encodeValue: (value: never) => DecodeResult<unknown, Issues> }
-	| Decoder<unknown, Issues, boolean>;
+	| Decoder<unknown, CodecIssue, boolean>;
 
 /**
  * Decoder interface.
  */
 export interface Decoder<
 	T,
-	I extends Issues = Issues,
+	I extends CodecIssue = Issues,
 	S extends boolean = false,
 > extends StandardSchemaV1<T> {
 	/**
 	 * Applies another decoder to the decoded value (sync nextFunc).
 	 *
 	 * @template U The type of the decoded value.
-	 * @template {Issues} J The type of the issues of the other decoder.
+	 * @template {CodecIssue} J The issue of the other decoder.
 	 * @param {(value: T | Resolved<T>) => Decoder<U, J>} nextFunc The function to apply the next decoder to the decoded value.
-	 * @returns {Decoder<U, MergeIssues<I, J>, S>} A new decoder that applies the other decoder to the decoded value.
+	 * @returns {Decoder<U, MergeIssues<AsIssues<I>, AsIssues<J>>, S>} A new decoder that applies the other decoder to the decoded value.
 	 */
-	andThen<U, J extends Issues = Issues>(
+	andThen<U, J extends CodecIssue = Issues>(
 		nextFunc: (value: Resolved<T>) => Decoder<U, J>,
-	): Decoder<U, MergeIssues<I, J>, S>;
+	): Decoder<U, MergeIssues<AsIssues<I>, AsIssues<J>>, S>;
 
 	/**
 	 * Applies another decoder to the decoded value (async nextFunc).
 	 *
 	 * @template U The type of the decoded value.
-	 * @template {Issues} J The type of the issues of the other decoder.
+	 * @template {CodecIssue} J The issue of the other decoder.
 	 * @param {(value: T | Resolved<T>) => Promise<Decoder<U, J>>} nextFunc The function to apply the next decoder to the decoded value.
-	 * @returns {Decoder<Promise<Resolved<U>>, MergeIssues<I, J>, S>} A new decoder that applies the other decoder to the decoded value.
+	 * @returns {Decoder<Promise<Resolved<U>>, MergeIssues<AsIssues<I>, AsIssues<J>>, S>} A new decoder that applies the other decoder to the decoded value.
 	 */
-	andThen<U, J extends Issues = Issues>(
+	andThen<U, J extends CodecIssue = Issues>(
 		nextFunc: (value: Resolved<T>) => Promise<Decoder<U, J>>,
-	): Decoder<Promise<Resolved<U>>, MergeIssues<I, J>, S>;
+	): Decoder<Promise<Resolved<U>>, MergeIssues<AsIssues<I>, AsIssues<J>>, S>;
 
 	/**
 	 * Catches and transforms issues during decoding.
 	 *
-	 * @template J - The type of the issues to transform.
+	 * @template J - The issue to transform into.
 	 * @param {CatchFunction<T, I, J>} catchFunc - The function to handle and transform issues.
 	 * @returns {Decoder<T, J>} A new decoder with transformed issues.
 	 */
-	catch<J extends Issues>(catchFunc: CatchFunction<T, I, J>): Decoder<T, J, S>;
+	catch<J extends CodecIssue>(
+		catchFunc: CatchFunction<T, I, J>,
+	): Decoder<T, J, S>;
 
 	/**
 	 * Decode a string as T.
 	 * When T is Promise, returns Promise; otherwise returns Result.
 	 *
 	 * @param {string} value The string to decode as T.
-	 * @returns {DecodeResult<T, MergeIssues<I, Issues<Issue<"parseJson", never>>>>} The decoded value or an error with issues.
+	 * @returns {DecodeResult<T, MergeIssues<AsIssues<I>, Issues<Issue<"parseJson", never>>>>} The decoded value or an error with issues.
 	 */
 	decodeString(
 		value: string,
-	): DecodeResult<T, MergeIssues<I, Issues<Issue<"parseJson", never>>>>;
+	): DecodeResult<
+		T,
+		MergeIssues<AsIssues<I>, Issues<Issue<"parseJson", never>>>
+	>;
 
 	/**
 	 * Decode a value as T.
-	 * When T is Promise, returns Promise<Result<Resolved<T>, I>>; otherwise returns Result<T, I>.
+	 * When T is Promise, returns Promise<Result<Resolved<T>, Issues<I>>>; otherwise returns Result<T, Issues<I>>.
 	 *
 	 * @param {unknown} value The value to decode as T.
-	 * @returns {DecodeResult<T, I>} The decoded value or an error with issues.
+	 * @returns {DecodeResult<T, AsIssues<I>>} The decoded value or an error with issues.
 	 */
-	decodeValue(value: unknown): DecodeResult<T, I>;
+	decodeValue(value: unknown): DecodeResult<T, AsIssues<I>>;
 
 	/**
 	 * Returns the minimal schema describing the values this decoder accepts.
@@ -160,7 +167,7 @@ export interface Decoder<
 /**
  * The result type of a decode function.
  */
-export type DecodeResult<T, I extends Issues> = [T] extends [never]
+export type DecodeResult<T, I> = [T] extends [never]
 	? Result<never, I>
 	: T extends Promise<unknown>
 		? Promise<Result<Resolved<T>, I>>
@@ -187,7 +194,7 @@ export type DeserializedResult<
 /**
  * Err type
  */
-export type Err<I extends Issues = Issues> = {
+export type Err<I = Issues> = {
 	issues: I;
 	ok: false;
 	value?: never;
@@ -201,7 +208,11 @@ export type FieldDecodeIssues<
 	I extends Issue,
 	K extends string,
 > = _Issues<
-	{ readonly [key in K]?: T extends Decoder<unknown, infer A> ? A : never },
+	{
+		readonly [key in K]?: T extends Decoder<unknown, infer A>
+			? AsIssues<A>
+			: never;
+	},
 	I
 >;
 
@@ -219,7 +230,11 @@ export type IndexDecodeIssues<
 	I extends Issue,
 	N extends number = number,
 > = _Issues<
-	{ readonly [K in N]?: T extends Decoder<unknown, infer A> ? A : never },
+	{
+		readonly [K in N]?: T extends Decoder<unknown, infer A>
+			? AsIssues<A>
+			: never;
+	},
 	I
 >;
 
@@ -236,18 +251,18 @@ export type IndexDecodeResponse<T extends Decoder<unknown>> =
 export type Infer<
 	T extends
 		| { encodeValue: (value: never) => unknown }
-		| Decoder<unknown, Issues, boolean>,
+		| Decoder<unknown, CodecIssue, boolean>,
 > = T extends { encodeValue: (value: never) => infer R }
 	? InferEncoded<R>
-	: T extends Decoder<infer A, Issues, boolean>
+	: T extends Decoder<infer A, CodecIssue, boolean>
 		? A
 		: "";
 
 /**
  * The issues type of a decoder.
  */
-export type IssuesFromDecoder<D extends Decoder<unknown, Issues, boolean>> =
-	D extends Decoder<unknown, infer I, boolean> ? I : never;
+export type IssuesFromDecoder<D extends Decoder<unknown, CodecIssue, boolean>> =
+	D extends Decoder<unknown, infer I, boolean> ? AsIssues<I> : never;
 
 /**
  * The type of a map decode function.
@@ -274,8 +289,8 @@ export type MapDecodeIssues<T extends Array<Decoder<unknown>>> = T extends [
 	...infer B,
 ]
 	? B extends Array<Decoder<unknown>>
-		? A | MapDecodeIssues<B>
-		: A
+		? AsIssues<A> | MapDecodeIssues<B>
+		: AsIssues<A>
 	: never;
 
 /**
@@ -305,7 +320,7 @@ export type ObjectDecodeIssues<
 > = _Issues<
 	{
 		readonly [key in keyof T]?: T[key] extends Decoder<unknown, infer A>
-			? A
+			? AsIssues<A>
 			: never;
 	},
 	I
@@ -363,7 +378,10 @@ export type RecordDecodeIssues<
 		? [Key] extends [Awaitable<PropertyKey>]
 			? V extends Decoder<unknown, infer ValueIssues>
 				? _Issues<
-						{ readonly [key in Resolved<Key>]: ValueIssues } | undefined,
+						| {
+								readonly [key in Resolved<Key>]: AsIssues<ValueIssues>;
+						  }
+						| undefined,
 						I
 					>
 				: never
@@ -399,13 +417,13 @@ export type RecordSchemaHasPromise<T extends Record<string, unknown>> =
 /**
  * Result type
  */
-export type Result<T, I extends Issues = Issues> = Err<I> | Ok<T>;
+export type Result<T, I = Issues> = Err<I> | Ok<T>;
 
 /**
  * Whether a decoder resolves its schema asynchronously.
  */
-export type SchemaAsyncOf<D extends Decoder<unknown, Issues, boolean>> =
-	D extends Decoder<unknown, Issues, infer S> ? S : false;
+export type SchemaAsyncOf<D extends Decoder<unknown, CodecIssue, boolean>> =
+	D extends Decoder<unknown, CodecIssue, infer S> ? S : false;
 
 /**
  * The result type of a getSchema function.
@@ -470,7 +488,7 @@ export type TupleSchemaHasPromise<T extends Array<Decoder<unknown>>> =
  */
 export type UnflattenedIssuesFromCodec<D extends CodecWithIssues> =
 	D extends Decoder<unknown, infer I, boolean>
-		? UnflattenedIssuesOf<I>
+		? UnflattenedIssuesOf<AsIssues<I>>
 		: D extends {
 					encodeValue: (value: never) => DecodeResult<unknown, infer I>;
 			  }
@@ -510,7 +528,7 @@ type _UnionDecoders<T extends unknown[]> = T extends [infer A, ...infer B]
  * A field decoder wrapping another decoder.
  */
 type AtFieldDecoder<
-	U extends Decoder<unknown, Issues, boolean>,
+	U extends Decoder<unknown, CodecIssue, boolean>,
 	K extends string,
 > = Decoder<
 	FieldDecodeResponse<U>,
@@ -562,11 +580,10 @@ type TupleDecodeIssueHelper<
 	Counter extends unknown[],
 > = T extends [Decoder<unknown, infer A>, ...infer B]
 	? B extends Array<Decoder<unknown>>
-		? { readonly [key in Counter["length"]]?: A } & TupleDecodeIssueHelper<
-				B,
-				[unknown, ...Counter]
-			>
-		: { readonly [key in Counter["length"]]?: A }
+		? {
+				readonly [key in Counter["length"]]?: AsIssues<A>;
+			} & TupleDecodeIssueHelper<B, [unknown, ...Counter]>
+		: { readonly [key in Counter["length"]]?: AsIssues<A> }
 	: Record<never, never>;
 
 /**
@@ -638,8 +655,8 @@ type UnionDecodeIssuesHelper<T> = T extends [
 	...infer B,
 ]
 	? B extends Array<Decoder<unknown>>
-		? [...UnionDecodeIssueExpanded<A>, ...UnionDecodeIssuesHelper<B>]
-		: UnionDecodeIssueExpanded<A>
+		? [...UnionDecodeIssueExpanded<AsIssues<A>>, ...UnionDecodeIssuesHelper<B>]
+		: UnionDecodeIssueExpanded<AsIssues<A>>
 	: [];
 
 /**
