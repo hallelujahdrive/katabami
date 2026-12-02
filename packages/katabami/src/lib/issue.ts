@@ -23,6 +23,17 @@ import { defaultFormatter } from "./format";
  */
 const weakMap = new WeakMap<object, Issue>();
 
+/**
+ * Issues reused when {@link createIssues} is called with the same arguments.
+ */
+const issuesByKey = new Map<string, object>();
+
+/**
+ * Id of an issues object stored in {@link issuesByKey}.
+ * Nested issues are compared by this id.
+ */
+const issueIds = new WeakMap<object, number>();
+
 type IssueGroup = {
 	children: NormalizedIssue[];
 	message: string;
@@ -72,6 +83,7 @@ class IssueMessage<
 
 /**
  * Creates an issue.
+ * Matching arguments reuse an existing {@link Issues} object.
  * @template T - The type of the issue.
  * @template Msg - The message of the issue.
  * @template Vars - The variables of the issue.
@@ -95,6 +107,7 @@ export function createIssues<
 ): Issues<Issue<T, Msg, Vars>>;
 /**
  * Creates issues.
+ * Matching arguments reuse an existing {@link Issues} object.
  * @template T - The type of the issues.
  * @template Msg - The message of the issues.
  * @template Vars - The variables of the issues.
@@ -122,11 +135,19 @@ export function createIssues<
 	vars?: Vars,
 	issues?: Issues<Issue<T, Msg, Vars>>,
 ): Issues<Issue<T, Msg, Vars>> {
-	const _issues = issues ?? ({} as Issues<Issue<T, Msg, Vars>>);
+	const key = createIssuesKey(type, message, vars, issues);
+	if (key != null) {
+		const cached = issuesByKey.get(key);
+		if (cached != null) return cached as Issues<Issue<T, Msg, Vars>>;
+	}
 
-	const issueMessage = new IssueMessage(type, message, vars);
+	const _issues = copyIssues(issues);
+	weakMap.set(_issues, new IssueMessage(type, message, copyVars(vars)));
 
-	weakMap.set(_issues, issueMessage);
+	if (key != null) {
+		issueIds.set(_issues, issuesByKey.size);
+		issuesByKey.set(key, _issues);
+	}
 
 	return _issues;
 }
@@ -292,6 +313,131 @@ function buildIssuesAt(
 		head == null ? leading : [...leading, ...head.children],
 		depth,
 	);
+}
+
+function childId(child: unknown): string | undefined {
+	if (typeof child !== "object" || child == null) return undefined;
+
+	const id = issueIds.get(child);
+	if (id == null) return undefined;
+
+	return String(id);
+}
+
+function comparePropertyKeys(left: string, right: string): number {
+	if (left < right) return -1;
+	if (left > right) return 1;
+	return 0;
+}
+
+function copyIssues<T extends Issues>(issues: T | undefined): T {
+	if (issues == null) return {} as T;
+	if (Array.isArray(issues)) return [...issues] as unknown as T;
+
+	const record = issues as Record<string, unknown>;
+	const copy: Record<string, unknown> = {};
+	for (const key of Object.keys(record)) {
+		copy[key] = record[key];
+	}
+
+	return copy as T;
+}
+
+function copyVars<T>(vars: T): T {
+	if (typeof vars !== "object" || vars == null || Array.isArray(vars)) {
+		return vars;
+	}
+
+	return { ...vars } as T;
+}
+
+function createIssuesKey(
+	type: string,
+	message: string,
+	vars: object | undefined,
+	issues: object | undefined,
+): string | undefined {
+	const encodedVars = encodeVars(vars);
+	if (encodedVars == null) return undefined;
+
+	const encodedTree = encodeIssuesTree(issues);
+	if (encodedTree == null) return undefined;
+
+	return encodeList([type, message, encodedVars, encodedTree]);
+}
+
+function encodeIssuesTree(issues: object | undefined): string | undefined {
+	if (
+		issues == null ||
+		(!Array.isArray(issues) && Object.keys(issues).length === 0)
+	) {
+		return "object:0";
+	}
+
+	if (Array.isArray(issues)) {
+		const ids: string[] = [];
+		for (const child of issues) {
+			const id = childId(child);
+			if (id == null) return undefined;
+			ids.push(id);
+		}
+
+		return `array:${encodeList(ids)}`;
+	}
+
+	const entries: string[] = [];
+	for (const key of Object.keys(issues).sort(comparePropertyKeys)) {
+		const child = (issues as Record<string, unknown>)[key];
+		if (child == null) {
+			entries.push(encodeList([key, ""]));
+			continue;
+		}
+
+		const id = childId(child);
+		if (id == null) return undefined;
+		entries.push(encodeList([key, id]));
+	}
+
+	return `object:${encodeList(entries)}`;
+}
+
+function encodeList(parts: readonly string[]): string {
+	let encoded = String(parts.length);
+	for (const part of parts) {
+		encoded += `:${String(part.length)}:${part}`;
+	}
+
+	return encoded;
+}
+
+function encodePrimitive(value: unknown): string | undefined {
+	if (value === null) return "null";
+
+	switch (typeof value) {
+		case "boolean":
+			return value ? "true" : "false";
+		case "number":
+			if (Number.isNaN(value)) return "nan";
+			return `n:${Object.is(value, -0) ? 0 : value}`;
+		case "string":
+			return `s:${value}`;
+		default:
+			return undefined;
+	}
+}
+
+function encodeVars(vars: object | undefined): string | undefined {
+	if (vars == null) return "";
+	if (Array.isArray(vars)) return undefined;
+
+	const entries: string[] = [];
+	for (const key of Object.keys(vars).sort(comparePropertyKeys)) {
+		const encoded = encodePrimitive((vars as Record<string, unknown>)[key]);
+		if (encoded == null) return undefined;
+		entries.push(encodeList([key, encoded]));
+	}
+
+	return encodeList(entries);
 }
 
 function flattenIssuesHelper(
