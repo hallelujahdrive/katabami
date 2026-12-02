@@ -17,6 +17,24 @@ export type _Issues<T, I> = T &
 			});
 
 /**
+ * Issues tree for a {@link CodecIssue}.
+ *
+ * A bare {@link Issue} is read as {@link Issues}<I>. An {@link Issues} tree is
+ * returned unchanged, so object and union paths stay on the decoder.
+ */
+export type AsIssues<I> = [I] extends [never]
+	? never
+	: [I] extends [Issue<infer T, infer Msg, infer Vars>]
+		? Issues<Issue<T, Msg, Vars>>
+		: I;
+
+/**
+ * Type argument of a decoder or encoder.
+ * A leaf is an {@link Issue}. Nested failures keep their {@link Issues} tree.
+ */
+export type CodecIssue = Issue | Issues;
+
+/**
  * Standard Schema issue list produced by {@link flattenIssues}.
  *
  * Paths are literals taken from the issues tree. Object and array keys append
@@ -39,8 +57,8 @@ export type FormattedIssue = Issue<"formatted", string, undefined>;
  * Failure metadata attached to an issues tree.
  * `getIssueMessage` reads it back off the tree.
  *
- * Leaf decoders carry this metadata as `Issues<Issue<"string", "message">>`.
- * The issue type is written once; {@link Issues} derives the tree from it.
+ * Leaf decoders store this metadata as `Issue<"string", "message">`.
+ * {@link Issues} derives the tree from it.
  */
 export interface Issue<
 	T extends IssueType = IssueType,
@@ -89,7 +107,7 @@ export type IssueLabelOf<T> = T extends infer U
  * The shape follows `I["type"]`: `"union"` is an array, `"array" | "object" |
  * "record"` is an object, and every other type is an empty leaf. The issue
  * type is written once:
- * `Decoder<string, Issues<Issue<"string", "message">>>`.
+ * `Decoder<string, Issue<"string", "message">>`.
  *
  * `result.issues` is this tree. Message metadata stays on the label and is
  * read with `getIssueMessage`.
@@ -123,9 +141,7 @@ export type IssueType = ({} & string) | CommonIssueType | CustomIssueType;
  * union hides optional fields that exist on only one member. Merging keeps
  * each field optional and unions the label where paths overlap.
  */
-export type MergeIssues<A extends Issues, B extends Issues> = MergeIssuesOf<
-	A | B
->;
+export type MergeIssues<A, B> = MergeIssuesOf<A | B>;
 
 /**
  * Open issues tree reconstructed by {@link unflattenIssues} without a source type.

@@ -1,4 +1,4 @@
-import type { CodecSchema, Decoder, Issues } from "katabami";
+import type { CodecSchema, Decoder, Issue, Issues } from "katabami";
 import { convertSchema } from "./convert";
 import {
 	type JsonSchema,
@@ -8,7 +8,7 @@ import {
 } from "./types/jsonSchema";
 import type { StandardJSONSchemaV1 } from "./types/standardJsonSchema";
 
-type AnyDecoder = Decoder<unknown, Issues, boolean>;
+type AnyDecoder = Decoder<unknown, Issue | Issues, boolean>;
 
 const isCodecSchema = (value: unknown): value is CodecSchema =>
 	typeof value === "object" &&

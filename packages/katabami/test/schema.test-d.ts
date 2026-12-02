@@ -3,7 +3,7 @@ import {
 	type CodecSchema,
 	type Decoder,
 	type Infer,
-	type Issues,
+	type CodecIssue,
 	type SchemaAsyncOf,
 	type SchemaResult,
 	decoder as katabamiDecoder,
@@ -11,7 +11,7 @@ import {
 
 const { array, int, lazy, object, record, string, succeed } = katabamiDecoder;
 
-type GetSchema<T extends Decoder<unknown, Issues, boolean>> = ReturnType<
+type GetSchema<T extends Decoder<unknown, CodecIssue, boolean>> = ReturnType<
 	T["getSchema"]
 >;
 

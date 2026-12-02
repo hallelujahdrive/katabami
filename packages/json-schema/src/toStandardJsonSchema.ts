@@ -1,4 +1,4 @@
-import type { Decoder, Issues, StandardSchemaV1 } from "katabami";
+import type { Decoder, Issue, Issues, StandardSchemaV1 } from "katabami";
 import { toJsonSchema } from "./toJsonSchema";
 import type { StandardJSONSchemaV1 } from "./types/standardJsonSchema";
 
@@ -15,11 +15,11 @@ export type StandardJsonSchema<
  *
  * The returned value also preserves the decoder's Standard Schema `validate`.
  *
- * @param {Decoder<T, Issues, boolean>} decoder - The decoder to wrap.
+ * @param {Decoder<T, Issue | Issues, boolean>} decoder - The decoder to wrap.
  * @returns {StandardJsonSchema<T>} The Standard JSON Schema object.
  */
 export function toStandardJsonSchema<T>(
-	decoder: Decoder<T, Issues, boolean>,
+	decoder: Decoder<T, Issue | Issues, boolean>,
 ): StandardJsonSchema<T> {
 	return {
 		"~standard": {

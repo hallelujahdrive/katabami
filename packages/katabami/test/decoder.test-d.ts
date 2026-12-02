@@ -748,7 +748,7 @@ describe("Decoder", () => {
 		describe("catch", () => {
 			test("fixed", () => {
 				const _decoder = int().catch<
-					Issues<Issue<"custom", "Custom issue", undefined>>
+					Issue<"custom", "Custom issue", undefined>
 				>(() => {
 					return {
 						issues: createIssues("custom", "Custom issue"),

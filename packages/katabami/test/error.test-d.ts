@@ -1,5 +1,6 @@
 import { describe, expectTypeOf, test } from "vitest";
 import {
+	type CodecIssue,
 	type ArrayDecodeIssues,
 	type Awaitable,
 	createIssues,
@@ -39,36 +40,36 @@ const {
 	union,
 } = katabamiDecoder;
 
-type DecodeResult<T extends Decoder<unknown, Issues>> = Resolved<
+type DecodeResult<T extends Decoder<unknown, CodecIssue>> = Resolved<
 	ReturnType<T["decodeValue"]>
 >;
 
-type DecodeStringResult<T extends Decoder<unknown, Issues>> = Resolved<
+type DecodeStringResult<T extends Decoder<unknown, CodecIssue>> = Resolved<
 	ReturnType<T["decodeString"]>
 >;
 
 type ExtractIssue<I> = I extends infer U
-	? U extends UnionDecodeIssues<infer _, infer Issue>
-		? Issue
-		: U extends TupleDecodeIssues<infer _, infer Issue>
+	? IsBareIssue<U> extends true
+		? U
+		: U extends UnionDecodeIssues<infer _, infer Issue>
 			? Issue
-			: U extends ArrayDecodeIssues<Decoder<unknown>, infer Issue>
+			: U extends TupleDecodeIssues<infer _, infer Issue>
 				? Issue
-				: U extends RecordDecodeIssues<
-							Decoder<Awaitable<PropertyKey>>,
-							Decoder<unknown>,
-							infer Issue
-					  >
+				: U extends ArrayDecodeIssues<Decoder<unknown>, infer Issue>
 					? Issue
-					: U extends ObjectDecodeIssues<
-								Record<string, Decoder<unknown>>,
+					: U extends RecordDecodeIssues<
+								Decoder<Awaitable<PropertyKey>>,
+								Decoder<unknown>,
 								infer Issue
 						  >
 						? Issue
-						: U extends Issues<infer Issue>
+						: U extends ObjectDecodeIssues<
+									Record<string, Decoder<unknown>>,
+									infer Issue
+							  >
 							? Issue
-							: U extends Issue<infer _, infer __, infer ___>
-								? U
+							: U extends Issues<infer Issue>
+								? Issue
 								: never
 	: never;
 
@@ -101,8 +102,11 @@ type GetVars<T extends Decoder<unknown>> =
 			: NonNullable<Vars>
 		: never;
 
-type IssueVars<I> =
-	I extends Issue<infer _, infer __, infer Vars> ? Vars : never;
+type IsBareIssue<T> = [T] extends [Issue<infer _, infer __, infer ___>]
+	? true
+	: false;
+
+type IssueVars<I> = I extends { readonly vars: infer Vars } ? Vars : never;
 
 describe("decode issues", () => {
 	describe("array", () => {
