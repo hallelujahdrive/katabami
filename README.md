@@ -493,6 +493,41 @@ user["~standard"].validate(input, {
 });
 ```
 
+A decoder that returns its input unchanged has the same Standard Schema input
+and output. `map` and `andThen` keep that input and replace the output.
+`k.Infer` is the decoded value. `~standard.validate` awaits a returned
+`Promise`, so `StandardSchemaV1.InferOutput` is the resolved value.
+
+```ts
+import * as k from "katabami";
+
+const length = k.decoder.string().map((value) => value.length);
+
+type Input = k.StandardSchemaV1.InferInput<typeof length>;
+// string
+
+type Output = k.StandardSchemaV1.InferOutput<typeof length>;
+// number
+```
+
+An async `map` or `andThen` leaves `k.Infer` as a `Promise`. Standard Schema
+output is the value `validate` returns after that `Promise` settles:
+
+```ts
+import * as k from "katabami";
+
+const length = k.decoder.string().map(async (value) => value.length);
+
+type Decoded = k.Infer<typeof length>;
+// Promise<number>
+
+type Output = k.StandardSchemaV1.InferOutput<typeof length>;
+// number
+```
+
+`toStandardJsonSchema` uses these same input and output types. Calling
+`jsonSchema.output()` on `map` or `andThen` raises `OutputSchemaAccessError`.
+
 ## JSON Schema
 
 `@katabami/json-schema` converts a decoder (or `getInputSchema()` output) to JSON
