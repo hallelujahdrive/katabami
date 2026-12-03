@@ -14,13 +14,20 @@ export type StandardJsonSchema<
  * Wraps a Katabami decoder as a {@link StandardJSONSchemaV1}-compliant object.
  *
  * The returned value also preserves the decoder's Standard Schema `validate`.
+ * Input and output types follow the decoder, so `map` and `andThen` keep the
+ * input type and replace the output type.
  *
- * @param {Decoder<T, Issue | Issues, boolean>} decoder - The decoder to wrap.
- * @returns {StandardJsonSchema<T>} The Standard JSON Schema object.
+ * @param {Decoder<unknown, Issue | Issues, boolean>} decoder - The decoder to wrap.
+ * @returns {StandardJsonSchema} The Standard JSON Schema object.
  */
-export function toStandardJsonSchema<T>(
-	decoder: Decoder<T, Issue | Issues, boolean>,
-): StandardJsonSchema<T> {
+export function toStandardJsonSchema<
+	D extends Decoder<unknown, Issue | Issues, boolean>,
+>(
+	decoder: D,
+): StandardJsonSchema<
+	StandardSchemaV1.InferInput<D>,
+	StandardSchemaV1.InferOutput<D>
+> {
 	return {
 		"~standard": {
 			...decoder["~standard"],

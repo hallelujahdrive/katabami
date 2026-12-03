@@ -7,6 +7,7 @@ import {
 	type Issue,
 	type Issues,
 	type Primitive,
+	type StandardSchemaV1,
 	type UnionDecodeIssues,
 	decoder as katabamiDecoder,
 } from "../src";
@@ -743,6 +744,32 @@ describe("Decoder", () => {
 
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<Promise<number>>();
 			});
+
+			test("keeps the standard schema input and replaces the output", () => {
+				const _decoder = string().andThen((value) => succeed(value.length));
+
+				expectTypeOf<
+					StandardSchemaV1.InferInput<typeof _decoder>
+				>().toEqualTypeOf<string>();
+				expectTypeOf<
+					StandardSchemaV1.InferOutput<typeof _decoder>
+				>().toEqualTypeOf<number>();
+			});
+
+			test("async output is the awaited value", () => {
+				const _decoder = string().andThen((value) => {
+					return new Promise<Decoder<number>>((resolve) =>
+						resolve(succeed(value.length)),
+					);
+				});
+
+				expectTypeOf<
+					StandardSchemaV1.InferInput<typeof _decoder>
+				>().toEqualTypeOf<string>();
+				expectTypeOf<
+					StandardSchemaV1.InferOutput<typeof _decoder>
+				>().toEqualTypeOf<number>();
+			});
 		});
 
 		describe("catch", () => {
@@ -790,6 +817,30 @@ describe("Decoder", () => {
 				});
 
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<Promise<number>>();
+			});
+
+			test("keeps the standard schema input and replaces the output", () => {
+				const _decoder = string().map((value) => value.length);
+
+				expectTypeOf<
+					StandardSchemaV1.InferInput<typeof _decoder>
+				>().toEqualTypeOf<string>();
+				expectTypeOf<
+					StandardSchemaV1.InferOutput<typeof _decoder>
+				>().toEqualTypeOf<number>();
+			});
+
+			test("async output is the awaited value", () => {
+				const _decoder = string().map((value) => {
+					return new Promise<number>((resolve) => resolve(value.length));
+				});
+
+				expectTypeOf<
+					StandardSchemaV1.InferInput<typeof _decoder>
+				>().toEqualTypeOf<string>();
+				expectTypeOf<
+					StandardSchemaV1.InferOutput<typeof _decoder>
+				>().toEqualTypeOf<number>();
 			});
 		});
 	});

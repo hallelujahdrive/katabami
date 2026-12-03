@@ -13,4 +13,17 @@ describe("toStandardJsonSchema types", () => {
 			schema["~standard"].jsonSchema.input({ target: "draft-2020-12" }),
 		).toEqualTypeOf<Record<string, unknown>>();
 	});
+
+	test("keeps mapped input and replaces output", () => {
+		const schema = toStandardJsonSchema(
+			k.decoder.string().map((value) => value.length),
+		);
+
+		expectTypeOf<
+			StandardJSONSchemaV1.InferInput<typeof schema>
+		>().toEqualTypeOf<string>();
+		expectTypeOf<
+			StandardJSONSchemaV1.InferOutput<typeof schema>
+		>().toEqualTypeOf<number>();
+	});
 });
