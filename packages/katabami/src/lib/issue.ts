@@ -88,29 +88,32 @@ class IssueMessage<
 }
 
 /**
- * Creates an issue.
- * Matching arguments reuse an existing {@link Issues} object.
+ * Creates an issue around a nested issues tree.
+ * The tree keeps each child issue, so `getIssueMessage` can read them
+ * without a cast. Matching arguments reuse an existing {@link Issues} object.
  * @template T - The type of the issue.
  * @template Msg - The message of the issue.
  * @template Vars - The variables of the issue.
+ * @template Children - The nested issues tree.
  * @param {T} type - The type of the issue.
  * @param {Msg} message - The message of the issue.
  * @param {Vars} vars - The variables of the issue.
- * @param {Issues<Issue<T, Msg, Vars>>} issues - The issues to add the issue to.
- * @returns {Issues<Issue<T, Msg, Vars>>} The issues with the new issue.
+ * @param {Children} issues - The nested issues. An object, an array, or an existing issues tree.
+ * @returns The nested tree labeled with this issue.
  */
 export function createIssues<
 	T extends IssueType,
 	const Msg extends IssueMessageKeys | (string & {}) =
 		| IssueMessageKeys
 		| (string & {}),
-	Vars extends Record<string, Primitive> | undefined = undefined,
+	Vars extends Record<string, Primitive | TypeKeys> | undefined = undefined,
+	const Children extends object = Record<never, never>,
 >(
 	type: T,
 	message: Msg,
 	vars: undefined | Vars,
-	issues: Issues<Issue<T, Msg, Vars>>,
-): Issues<Issue<T, Msg, Vars>>;
+	issues: Children,
+): _Issues<Children, Issue<T, Msg, Vars>>;
 /**
  * Creates issues.
  * Matching arguments reuse an existing {@link Issues} object.
@@ -135,16 +138,17 @@ export function createIssues<
 		| IssueMessageKeys
 		| (string & {}),
 	Vars extends Record<string, Primitive | TypeKeys> | undefined = undefined,
+	const Children extends object = Record<never, never>,
 >(
 	type: T,
 	message: Msg,
 	vars?: Vars,
-	issues?: Issues<Issue<T, Msg, Vars>>,
-): Issues<Issue<T, Msg, Vars>> {
+	issues?: Children,
+): _Issues<Children, Issue<T, Msg, Vars>> {
 	const key = createIssuesKey(type, message, vars, issues);
 	if (key != null) {
 		const cached = issuesByKey.get(key);
-		if (cached != null) return cached as Issues<Issue<T, Msg, Vars>>;
+		if (cached != null) return cached as _Issues<Children, Issue<T, Msg, Vars>>;
 	}
 
 	const _issues = copyIssues(issues);
@@ -155,7 +159,7 @@ export function createIssues<
 		issuesByKey.set(key, _issues);
 	}
 
-	return _issues;
+	return _issues as _Issues<Children, Issue<T, Msg, Vars>>;
 }
 
 /**
@@ -337,7 +341,7 @@ function comparePropertyKeys(left: string, right: string): number {
 	return 0;
 }
 
-function copyIssues<T extends Issues>(issues: T | undefined): T {
+function copyIssues<T extends object>(issues: T | undefined): T {
 	if (issues == null) return {} as T;
 	if (Array.isArray(issues)) return [...issues] as unknown as T;
 

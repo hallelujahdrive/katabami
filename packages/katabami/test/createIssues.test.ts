@@ -87,6 +87,9 @@ describe("createIssues", () => {
 		expect(getIssueMessage(second)?.format()).toBe(
 			"One or more object properties failed validation.",
 		);
+		expect(getIssueMessage(second.name)?.format()).toBe(
+			"Expected string, but received number.",
+		);
 	});
 
 	test("reuses union issues only in the same member order", () => {

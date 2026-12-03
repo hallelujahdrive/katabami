@@ -1758,7 +1758,7 @@ const decodeUnionHelper = <U extends Array<IDecoder<unknown>>>(
 			"union",
 			"issue.invalidUnion",
 			undefined,
-			issues as Issues<Issue<"union", "issue.invalidUnion", undefined>>,
+			issues,
 		) as unknown as UnionDecodeIssues<
 			U,
 			Issue<"union", "issue.invalidUnion", undefined>
