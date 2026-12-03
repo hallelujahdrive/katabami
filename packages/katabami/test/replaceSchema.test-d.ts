@@ -6,6 +6,7 @@ import {
 	type Infer,
 	type IssuesFromDecoder,
 	type SchemaAsyncOf,
+	type StandardSchemaV1,
 	decoder as katabamiDecoder,
 } from "../src";
 import { replaceSchema } from "../src/dev";
@@ -25,6 +26,20 @@ describe("replaceSchema", () => {
 		>();
 		expectTypeOf<SchemaAsyncOf<typeof decoder>>().toEqualTypeOf<false>();
 		expectTypeOf(decoder.getInputSchema()).toEqualTypeOf<CodecSchema>();
+	});
+
+	test("keeps a mapped standard schema input", () => {
+		const decoder = replaceSchema(
+			string().map((value) => value.length),
+			{ kind: "string" },
+		);
+
+		expectTypeOf<
+			StandardSchemaV1.InferInput<typeof decoder>
+		>().toEqualTypeOf<string>();
+		expectTypeOf<
+			StandardSchemaV1.InferOutput<typeof decoder>
+		>().toEqualTypeOf<number>();
 	});
 
 	test("keeps async decode and makes schema sync", () => {

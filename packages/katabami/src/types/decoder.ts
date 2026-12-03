@@ -29,7 +29,7 @@ export type ArrayDecodeIssues<
  * The response type of an array decoder.
  */
 export type ArrayDecodeResponse<T extends Decoder<unknown>> =
-	T extends Decoder<infer A>
+	T extends Decoder<infer A, any, any, any>
 		? A extends Resolved<A>
 			? A[]
 			: Promise<Resolved<A>[]>
@@ -73,23 +73,28 @@ export type CodecWithIssues =
 
 /**
  * Decoder interface.
+ *
+ * `In` is the Standard Schema input. `map` and `andThen` keep it and replace
+ * the output. `T` is the decoded value. Standard Schema output is
+ * {@link Resolved} of `T`, because `~standard.validate` unwraps async results.
  */
 export interface Decoder<
 	T,
 	I extends CodecIssue = Issues,
 	S extends boolean = false,
-> extends StandardSchemaV1<T> {
+	In = T,
+> extends StandardSchemaV1<In, Resolved<T>> {
 	/**
 	 * Applies another decoder to the decoded value (sync nextFunc).
 	 *
 	 * @template U The type of the decoded value.
 	 * @template {CodecIssue} J The issue of the other decoder.
 	 * @param {(value: T | Resolved<T>) => Decoder<U, J>} nextFunc The function to apply the next decoder to the decoded value.
-	 * @returns {Decoder<U, MergeIssues<AsIssues<I>, AsIssues<J>>, S>} A new decoder that applies the other decoder to the decoded value.
+	 * @returns {Decoder<U, MergeIssues<AsIssues<I>, AsIssues<J>>, S, In>} A new decoder that applies the other decoder to the decoded value.
 	 */
 	andThen<U, J extends CodecIssue = Issues>(
 		nextFunc: (value: Resolved<T>) => Decoder<U, J>,
-	): Decoder<U, MergeIssues<AsIssues<I>, AsIssues<J>>, S>;
+	): Decoder<U, MergeIssues<AsIssues<I>, AsIssues<J>>, S, In>;
 
 	/**
 	 * Applies another decoder to the decoded value (async nextFunc).
@@ -97,22 +102,27 @@ export interface Decoder<
 	 * @template U The type of the decoded value.
 	 * @template {CodecIssue} J The issue of the other decoder.
 	 * @param {(value: T | Resolved<T>) => Promise<Decoder<U, J>>} nextFunc The function to apply the next decoder to the decoded value.
-	 * @returns {Decoder<Promise<Resolved<U>>, MergeIssues<AsIssues<I>, AsIssues<J>>, S>} A new decoder that applies the other decoder to the decoded value.
+	 * @returns {Decoder<Promise<Resolved<U>>, MergeIssues<AsIssues<I>, AsIssues<J>>, S, In>} A new decoder that applies the other decoder to the decoded value.
 	 */
 	andThen<U, J extends CodecIssue = Issues>(
 		nextFunc: (value: Resolved<T>) => Promise<Decoder<U, J>>,
-	): Decoder<Promise<Resolved<U>>, MergeIssues<AsIssues<I>, AsIssues<J>>, S>;
+	): Decoder<
+		Promise<Resolved<U>>,
+		MergeIssues<AsIssues<I>, AsIssues<J>>,
+		S,
+		In
+	>;
 
 	/**
 	 * Catches and transforms issues during decoding.
 	 *
 	 * @template J - The issue to transform into.
 	 * @param {CatchFunction<T, I, J>} catchFunc - The function to handle and transform issues.
-	 * @returns {Decoder<T, J>} A new decoder with transformed issues.
+	 * @returns {Decoder<T, J, S, In>} A new decoder with transformed issues.
 	 */
 	catch<J extends CodecIssue>(
 		catchFunc: CatchFunction<T, I, J>,
-	): Decoder<T, J, S>;
+	): Decoder<T, J, S, In>;
 
 	/**
 	 * Decode a string as T.
@@ -157,20 +167,20 @@ export interface Decoder<
 	 *
 	 * @template U The type of the mapped value.
 	 * @param {(value: Resolved<T>) => U} mapFunc The mapping function.
-	 * @returns {Decoder<U>} A new decoder that applies the mapping function to the decoded value.
+	 * @returns {Decoder<U, I, S, In>} A new decoder that applies the mapping function to the decoded value.
 	 */
-	map<U>(mapFunc: (value: Resolved<T>) => U): Decoder<U, I, S>;
+	map<U>(mapFunc: (value: Resolved<T>) => U): Decoder<U, I, S, In>;
 
 	/**
 	 * Apply a mapping function to the decoded value.
 	 *
 	 * @template U The type of the mapped value.
 	 * @param {(value: Resolved<T>) => Promise<U>} mapFunc The mapping function.
-	 * @returns {Decoder<U>} A new decoder that applies the mapping function to the decoded value.
+	 * @returns {Decoder<Promise<U>, I, S, In>} A new decoder that applies the mapping function to the decoded value.
 	 */
 	map<U>(
 		mapFunc: (value: Resolved<T>) => Promise<U>,
-	): Decoder<Promise<U>, I, S>;
+	): Decoder<Promise<U>, I, S, In>;
 }
 
 /**
@@ -229,7 +239,7 @@ export type FieldDecodeIssues<
  * The response type of a field decoder.
  */
 export type FieldDecodeResponse<T extends Decoder<unknown>> =
-	T extends Decoder<infer A> ? A : never;
+	T extends Decoder<infer A, any, any, any> ? A : never;
 
 /**
  * The issues type of an index decoder.
@@ -251,7 +261,7 @@ export type IndexDecodeIssues<
  * The issues type of an index decoder.
  */
 export type IndexDecodeResponse<T extends Decoder<unknown>> =
-	T extends Decoder<infer A> ? A : never;
+	T extends Decoder<infer A, any, any, any> ? A : never;
 
 /**
  * The inferred output of a decoder or encoder.
@@ -263,7 +273,7 @@ export type Infer<
 		| Decoder<unknown, CodecIssue, boolean>,
 > = T extends { encodeValue: (value: never) => infer R }
 	? InferEncoded<R>
-	: T extends Decoder<infer A, CodecIssue, boolean>
+	: T extends Decoder<infer A, CodecIssue, boolean, any>
 		? A
 		: "";
 
@@ -284,7 +294,7 @@ export type MapDecodeFunction<T, U extends Array<Decoder<unknown>>> = (
  * The parameters type of a map decode function.
  */
 export type MapDecodeFunctionParams<T extends Array<Decoder<unknown>>> =
-	T extends [Decoder<infer A>, ...infer B]
+	T extends [Decoder<infer A, any, any, any>, ...infer B]
 		? B extends Array<Decoder<unknown>>
 			? [Resolved<A>, ...MapDecodeFunctionParams<B>]
 			: [Resolved<A>]
@@ -341,17 +351,23 @@ export type ObjectDecodeIssues<
 export type ObjectDecodeResponse<T extends Record<string, Decoder<unknown>>> =
 	RecordHasPromise<T> extends true
 		? Promise<{
-				[key in keyof T]: T[key] extends Decoder<infer A> ? Resolved<A> : never;
+				[key in keyof T]: T[key] extends Decoder<infer A, any, any, any>
+					? Resolved<A>
+					: never;
 			}>
 		: {
-				[key in keyof T]: T[key] extends Decoder<infer A> ? A : never;
+				[key in keyof T]: T[key] extends Decoder<infer A, any, any, any>
+					? A
+					: never;
 			};
 
 /**
  * The decoders type of an object.
  */
 export type ObjectDecoders<T extends Record<string, unknown>> = {
-	[key in keyof T]-?: T[key] extends infer A ? Decoder<A> : never;
+	[key in keyof T]-?: T[key] extends infer A
+		? Decoder<A, CodecIssue, boolean, any>
+		: never;
 };
 
 /**
@@ -363,7 +379,7 @@ export type Ok<T> = { issues?: never; ok: true; value: T };
  * The response type of a oneOrMore decoder.
  */
 export type OneOrMoreDecodeResponse<T extends Decoder<unknown>> =
-	T extends Decoder<infer A>
+	T extends Decoder<infer A, any, any, any>
 		? A extends Resolved<A>
 			? [A, ...A[]]
 			: Promise<[Resolved<A>, ...Resolved<A>[]]>
@@ -383,7 +399,7 @@ export type RecordDecodeIssues<
 	V extends Decoder<unknown>,
 	I extends Issue = Issue,
 > =
-	K extends Decoder<infer Key>
+	K extends Decoder<infer Key, any, any, any>
 		? [Key] extends [Awaitable<PropertyKey>]
 			? V extends Decoder<unknown, infer ValueIssues>
 				? _Issues<
@@ -404,8 +420,8 @@ export type RecordDecodeResponse<
 	K extends Decoder<Awaitable<PropertyKey>>,
 	V extends Decoder<unknown>,
 > =
-	K extends Decoder<infer Key>
-		? V extends Decoder<infer Value>
+	K extends Decoder<infer Key, any, any, any>
+		? V extends Decoder<infer Value, any, any, any>
 			? [Key] extends [Resolved<Key>]
 				? [Value] extends [Resolved<Value>]
 					? Record<RecordKeyOf<Key>, Value>
@@ -469,8 +485,8 @@ export type TupleDecodeResponse<T extends Array<Decoder<unknown>>> =
  */
 export type TupleDecoders<T extends unknown[]> = T extends [infer A, ...infer B]
 	? B extends unknown[]
-		? [Decoder<A>, ...TupleDecoders<B>]
-		: [Decoder<A>]
+		? [Decoder<A, CodecIssue, boolean, any>, ...TupleDecoders<B>]
+		: [Decoder<A, CodecIssue, boolean, any>]
 	: [];
 
 export type TupleSchemaHasPromise<T extends Array<Decoder<unknown>>> =
@@ -530,8 +546,8 @@ export type UnionDecoders<T> = _UnionDecoders<UnionToTuple<T>>;
  */
 type _UnionDecoders<T extends unknown[]> = T extends [infer A, ...infer B]
 	? B extends unknown[]
-		? [Decoder<A>, ..._UnionDecoders<B>]
-		: [Decoder<A>]
+		? [Decoder<A, CodecIssue, boolean, any>, ..._UnionDecoders<B>]
+		: [Decoder<A, CodecIssue, boolean, any>]
 	: [];
 /**
  * A field decoder wrapping another decoder.
@@ -569,8 +585,8 @@ type InferEncodedValue<T> = T extends { ok: true; value: infer V } ? V : never;
  * The helper type to check if a record has a promise.
  */
 type RecordHasPromise<T extends Record<string, unknown>> = T extends {
-	[key in keyof T]: T[key] extends Decoder<infer A, infer B>
-		? Decoder<Resolved<A>, B>
+	[key in keyof T]: T[key] extends Decoder<infer A, infer B, any, any>
+		? Decoder<Resolved<A>, B, any, any>
 		: never;
 }
 	? false
@@ -599,7 +615,7 @@ type TupleDecodeIssueHelper<
  * The response type of a tuple decoder.
  */
 type TupleDecodeResponseHelper<T extends Array<Decoder<unknown>>> = T extends [
-	Decoder<infer A>,
+	Decoder<infer A, any, any, any>,
 	...infer B,
 ]
 	? B extends Array<Decoder<unknown>>
@@ -611,7 +627,7 @@ type TupleDecodeResponseHelper<T extends Array<Decoder<unknown>>> = T extends [
  * The response type of a tuple decoder.
  */
 type TupleDecodeResponseResolvedHelper<T extends Array<Decoder<unknown>>> =
-	T extends [Decoder<infer A>, ...infer B]
+	T extends [Decoder<infer A, any, any, any>, ...infer B]
 		? B extends Array<Decoder<unknown>>
 			? [Resolved<A>, ...TupleDecodeResponseResolvedHelper<B>]
 			: [Resolved<A>]
@@ -621,7 +637,7 @@ type TupleDecodeResponseResolvedHelper<T extends Array<Decoder<unknown>>> =
  * The helper type to check if a tuple has a promise.
  */
 type TupleHasPromise<T extends Array<Decoder<unknown>>> = T extends [
-	Decoder<infer A>,
+	Decoder<infer A, any, any, any>,
 	...infer B,
 ]
 	? A extends Promise<unknown>
@@ -671,7 +687,10 @@ type UnionDecodeIssuesHelper<T> = T extends [
 /**
  * The response type of a union decoder.
  */
-type UnionDecodeResponseHelper<T> = T extends [Decoder<infer A>, ...infer B]
+type UnionDecodeResponseHelper<T> = T extends [
+	Decoder<infer A, any, any, any>,
+	...infer B,
+]
 	? B extends Array<Decoder<unknown>>
 		? A | UnionDecodeResponseHelper<B>
 		: A
@@ -681,7 +700,7 @@ type UnionDecodeResponseHelper<T> = T extends [Decoder<infer A>, ...infer B]
  * The helper type to check if a union has a promise.
  */
 type UnionDecodeResponseResolvedHelper<T> = T extends [
-	Decoder<infer A>,
+	Decoder<infer A, any, any, any>,
 	...infer B,
 ]
 	? B extends Array<Decoder<unknown>>
@@ -692,7 +711,10 @@ type UnionDecodeResponseResolvedHelper<T> = T extends [
 /**
  * The helper type to check if a union has a promise.
  */
-type UnionHasPromise<T> = T extends [Decoder<infer A>, ...infer B]
+type UnionHasPromise<T> = T extends [
+	Decoder<infer A, any, any, any>,
+	...infer B,
+]
 	? A extends Promise<unknown>
 		? true
 		: UnionHasPromise<B>

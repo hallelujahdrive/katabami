@@ -490,7 +490,7 @@ export function from<D extends Decoder<unknown, CodecIssue, boolean>>(
 	decoder: D,
 ): Encoder<
 	unknown,
-	D extends Decoder<infer Out, CodecIssue, boolean> ? Out : never,
+	D extends Decoder<infer Out, CodecIssue, boolean, any> ? Out : never,
 	D extends Decoder<unknown, infer I, boolean> ? I : never,
 	SchemaAsyncOf<D>
 > {
