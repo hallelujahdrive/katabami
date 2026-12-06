@@ -687,13 +687,14 @@ describe("Decoder", () => {
 
 			type NestedUnionIssues = UnionDecodeIssues<
 				[
-					Decoder<"foo", LiteralIssue<"foo">>,
+					Decoder<"foo", "foo", LiteralIssue<"foo">>,
 					Decoder<
+						"bar" | "baz",
 						"bar" | "baz",
 						UnionDecodeIssues<
 							[
-								Decoder<"bar", LiteralIssue<"bar">>,
-								Decoder<"baz", LiteralIssue<"baz">>,
+								Decoder<"bar", "bar", LiteralIssue<"bar">>,
+								Decoder<"baz", "baz", LiteralIssue<"baz">>,
 							],
 							UnionIssue
 						>
@@ -704,9 +705,9 @@ describe("Decoder", () => {
 
 			type FlatUnionIssues = UnionDecodeIssues<
 				[
-					Decoder<"foo", LiteralIssue<"foo">>,
-					Decoder<"bar", LiteralIssue<"bar">>,
-					Decoder<"baz", LiteralIssue<"baz">>,
+					Decoder<"foo", "foo", LiteralIssue<"foo">>,
+					Decoder<"bar", "bar", LiteralIssue<"bar">>,
+					Decoder<"baz", "baz", LiteralIssue<"baz">>,
 				],
 				UnionIssue
 			>;

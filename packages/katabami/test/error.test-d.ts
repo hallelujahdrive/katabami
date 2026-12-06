@@ -40,13 +40,12 @@ const {
 	union,
 } = katabamiDecoder;
 
-type DecodeResult<T extends Decoder<unknown, CodecIssue>> = Resolved<
+type DecodeResult<T extends Decoder<unknown, unknown, CodecIssue>> = Resolved<
 	ReturnType<T["decodeValue"]>
 >;
 
-type DecodeStringResult<T extends Decoder<unknown, CodecIssue>> = Resolved<
-	ReturnType<T["decodeString"]>
->;
+type DecodeStringResult<T extends Decoder<unknown, unknown, CodecIssue>> =
+	Resolved<ReturnType<T["decodeString"]>>;
 
 type ExtractIssue<I> = I extends infer U
 	? IsBareIssue<U> extends true
@@ -95,7 +94,7 @@ type GetIssuesObject<I> = I extends infer U
 
 type GetVars<T extends Decoder<unknown>> =
 	IssueVars<
-		ExtractIssue<T extends Decoder<unknown, infer I> ? I : never>
+		ExtractIssue<T extends Decoder<unknown, unknown, infer I> ? I : never>
 	> extends infer Vars
 		? [Vars] extends [undefined]
 			? undefined
@@ -567,7 +566,7 @@ describe("decode issues", () => {
 			}>().toExtend<
 				IssueVars<
 					ExtractIssue<
-						typeof _decoder extends Decoder<unknown, infer I>
+						typeof _decoder extends Decoder<unknown, unknown, infer I>
 							? I | Issues<Issue<"parseJson", "issue.failedToDecode", never>>
 							: never
 					>
@@ -578,7 +577,7 @@ describe("decode issues", () => {
 				Issue<"parseJson", "issue.failedToDecode", never>
 			>().toExtend<
 				ExtractIssue<
-					typeof _decoder extends Decoder<unknown, infer I>
+					typeof _decoder extends Decoder<unknown, unknown, infer I>
 						? I | Issues<Issue<"parseJson", "issue.failedToDecode", never>>
 						: never
 				>

@@ -61,7 +61,8 @@ import {
 } from "./decoder";
 import { createIssues } from "./issue";
 
-type IssueArgOf<D> = D extends Decoder<unknown, infer I, boolean> ? I : never;
+type IssueArgOf<D> =
+	D extends Decoder<unknown, unknown, infer I, boolean> ? I : never;
 
 /**
  * Reuses a decoder combinator as an encoder. Both are the same Codec.
@@ -263,8 +264,8 @@ type ObjectEncoder<
 				{ expected: "type.object"; received: TypeKeys }
 		  >
 	>,
-	U[keyof U] extends Encoder<unknown, unknown, CodecIssue, infer S>
-		? true extends S
+	U[keyof U] extends Encoder<unknown, unknown, CodecIssue, infer SchemaAsync>
+		? true extends SchemaAsync
 			? true
 			: false
 		: false
@@ -486,12 +487,12 @@ export function field(
 /**
  * Returns an encoder that accepts unknown input and checks it with a decoder.
  */
-export function from<D extends Decoder<unknown, CodecIssue, boolean>>(
+export function from<D extends Decoder<unknown, unknown, CodecIssue, boolean>>(
 	decoder: D,
 ): Encoder<
 	unknown,
-	D extends Decoder<infer Out, CodecIssue, boolean, any> ? Out : never,
-	D extends Decoder<unknown, infer I, boolean> ? I : never,
+	D extends Decoder<any, infer Out, CodecIssue, boolean> ? Out : never,
+	D extends Decoder<unknown, unknown, infer I, boolean> ? I : never,
 	SchemaAsyncOf<D>
 > {
 	return asEncoder(decoder);
@@ -601,8 +602,8 @@ export function map<
 	IntersectEncoderInputs<U>,
 	T,
 	MapEncodeIssues<U>,
-	U[number] extends Encoder<unknown, unknown, CodecIssue, infer S>
-		? true extends S
+	U[number] extends Encoder<unknown, unknown, CodecIssue, infer SchemaAsync>
+		? true extends SchemaAsync
 			? true
 			: false
 		: false
@@ -777,8 +778,8 @@ export function tuple<
 				{ expected: "type.array"; received: TypeKeys }
 		  >
 	>,
-	U[number] extends Encoder<unknown, unknown, CodecIssue, infer S>
-		? true extends S
+	U[number] extends Encoder<unknown, unknown, CodecIssue, infer SchemaAsync>
+		? true extends SchemaAsync
 			? true
 			: false
 		: false
@@ -797,8 +798,8 @@ export function union<
 	UnionEncodeInput<U>,
 	UnionEncodeResponse<U>,
 	IssueArgOf<ReturnType<typeof decodeUnion>>,
-	U[number] extends Encoder<unknown, unknown, CodecIssue, infer S>
-		? true extends S
+	U[number] extends Encoder<unknown, unknown, CodecIssue, infer SchemaAsync>
+		? true extends SchemaAsync
 			? true
 			: false
 		: false

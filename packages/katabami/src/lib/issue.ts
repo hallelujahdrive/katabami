@@ -207,34 +207,46 @@ export function getIssueMessage<T extends object>(
  * Matching flattened issues reuse an existing {@link Issues} tree.
  *
  * Paths on the flattened list restore the tree, including a union tuple.
- * A decoder or encoder generic is still accepted for untyped arrays:
- * `unflattenIssues<typeof decoder>(flattened)`.
+ * A finite tuple keeps those paths. An open array becomes
+ * {@link UnflattenedIssues}. Pass `typeof decoder` or `typeof encoder` when
+ * the list has no literal paths: `unflattenIssues<typeof decoder>(flattened)`.
  *
  * Messages are already formatter output, so
  * `getIssueMessage(issues)?.message` is always `string`.
  *
- * @template D - The decoder or encoder whose issue paths should be preserved.
- * @template T - The flattened issues array (inferred from the argument).
- * @param {T} flattened - The flattened issues.
+ * The open-array overload comes first and returns a non-recursive type. A
+ * contextual type such as `decoder.map((issues) => unflattenIssues(issues))`
+ * would otherwise infer the callback result by expanding the tuple
+ * reconstruction.
+ *
+ * @param flattened - The flattened issues.
  * @returns The reconstructed issues tree.
  */
-export function unflattenIssues<
-	D extends CodecWithIssues = never,
-	T extends ReadonlyArray<StandardSchemaV1.Issue> =
-		ReadonlyArray<StandardSchemaV1.Issue>,
->(
-	flattened: T,
-): [D] extends [never]
-	? UnflattenedIssuesFromFlattened<T>
-	: UnflattenedIssuesFromCodec<D> {
+export function unflattenIssues<T extends readonly StandardSchemaV1.Issue[]>(
+	flattened: [number] extends [T["length"]] ? T : never,
+): UnflattenedIssues;
+/**
+ * Restores literal paths from a finite flattened tuple.
+ */
+export function unflattenIssues<T extends readonly StandardSchemaV1.Issue[]>(
+	flattened: [number] extends [T["length"]] ? never : T,
+): UnflattenedIssuesFromFlattened<T>;
+/**
+ * Restores paths from a decoder or encoder type.
+ * @template D - The decoder or encoder whose issue paths should be preserved.
+ */
+export function unflattenIssues<D extends CodecWithIssues>(
+	flattened: ReadonlyArray<StandardSchemaV1.Issue>,
+): UnflattenedIssuesFromCodec<D>;
+export function unflattenIssues(
+	flattened: ReadonlyArray<StandardSchemaV1.Issue>,
+): UnflattenedIssues {
 	const normalized = flattened.map((issue) => ({
 		message: issue.message,
 		path: normalizeIssuePath(issue.path),
 	}));
 
-	return buildIssuesAt(normalized, 0) as [D] extends [never]
-		? UnflattenedIssuesFromFlattened<T>
-		: UnflattenedIssuesFromCodec<D>;
+	return buildIssuesAt(normalized, 0);
 }
 
 function assignIssueChildren(

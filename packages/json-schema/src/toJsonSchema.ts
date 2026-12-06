@@ -8,7 +8,7 @@ import {
 } from "./types/jsonSchema";
 import type { StandardJSONSchemaV1 } from "./types/standardJsonSchema";
 
-type AnyDecoder = Decoder<unknown, Issue | Issues, boolean>;
+type AnyDecoder = Decoder<unknown, unknown, Issue | Issues, boolean>;
 
 const isCodecSchema = (value: unknown): value is CodecSchema =>
 	typeof value === "object" &&

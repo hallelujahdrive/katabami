@@ -107,7 +107,7 @@ export type IssueLabelOf<T> = T extends infer U
  * The shape follows `I["type"]`: `"union"` is an array, `"array" | "object" |
  * "record"` is an object, and every other type is an empty leaf. The issue
  * type is written once:
- * `Decoder<string, Issue<"string", "message">>`.
+ * `Decoder<string, string, Issue<"string", "message">>`.
  *
  * `result.issues` is this tree. Message metadata stays on the label and is
  * read with `getIssueMessage`.
