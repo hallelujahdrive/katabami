@@ -11,9 +11,8 @@ import {
 
 const { array, int, lazy, object, record, string, succeed } = katabamiDecoder;
 
-type GetSchema<T extends Decoder<unknown, CodecIssue, boolean>> = ReturnType<
-	T["getInputSchema"]
->;
+type GetSchema<T extends Decoder<unknown, unknown, CodecIssue, boolean>> =
+	ReturnType<T["getInputSchema"]>;
 
 describe("getInputSchema", () => {
 	test("sync decoder", () => {
@@ -59,8 +58,8 @@ describe("getInputSchema", () => {
 	test("object with async decode preserves sync schema", () => {
 		const _decoder = object({
 			age: int().andThen((value) => {
-				return new Promise<Decoder<typeof value, never>>((resolve) =>
-					resolve(succeed(value)),
+				return new Promise<Decoder<typeof value, typeof value, never>>(
+					(resolve) => resolve(succeed(value)),
 				);
 			}),
 			name: string(),

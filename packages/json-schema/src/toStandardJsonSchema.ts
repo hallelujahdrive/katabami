@@ -17,11 +17,11 @@ export type StandardJsonSchema<
  * Input and output types follow the decoder, so `map` and `andThen` keep the
  * input type and replace the output type.
  *
- * @param {Decoder<unknown, Issue | Issues, boolean>} decoder - The decoder to wrap.
+ * @param {Decoder<unknown, unknown, Issue | Issues, boolean>} decoder - The decoder to wrap.
  * @returns {StandardJsonSchema} The Standard JSON Schema object.
  */
 export function toStandardJsonSchema<
-	D extends Decoder<unknown, Issue | Issues, boolean>,
+	D extends Decoder<unknown, unknown, Issue | Issues, boolean>,
 >(
 	decoder: D,
 ): StandardJsonSchema<

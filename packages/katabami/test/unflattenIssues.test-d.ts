@@ -1,7 +1,9 @@
 import { describe, expectTypeOf, test } from "vitest";
 import {
+	type Decoder,
 	type FlattenedIssues,
 	type FormattedIssue,
+	type Issues,
 	flattenIssues,
 	getIssueMessage,
 	type IssuesFromDecoder,
@@ -11,7 +13,8 @@ import {
 	decoder as katabamiDecoder,
 } from "../src";
 
-const { array, int, object, record, string, tuple, union } = katabamiDecoder;
+const { array, int, object, record, string, tuple, union, value } =
+	katabamiDecoder;
 
 describe("unflattenIssues", () => {
 	test("restores nested object paths from flattened issues without a generic", () => {
@@ -222,6 +225,46 @@ describe("unflattenIssues", () => {
 		const restoredRecord = unflattenIssues(flattenIssues(recordResult.issues));
 		expectTypeOf(getIssueMessage(restoredRecord.a?.name)).toEqualTypeOf<
 			FormattedIssue | undefined
+		>();
+	});
+
+	test("maps an open flattened list from an expression", () => {
+		const flattenedIssuesDecoder: Decoder<FlattenedIssues> = value();
+
+		const unflattened: Decoder<
+			FlattenedIssues,
+			UnflattenedIssues,
+			Issues,
+			false
+		> = flattenedIssuesDecoder.map((issues) => unflattenIssues(issues));
+
+		expectTypeOf(unflattened).toEqualTypeOf<
+			Decoder<FlattenedIssues, UnflattenedIssues, Issues, false>
+		>();
+	});
+
+	test("maps a finite flattened tuple from an expression", () => {
+		const decoder = object({
+			foo: object({
+				bar: string(),
+			}),
+		});
+		const result = decoder.decodeValue({ foo: { bar: 1 } });
+		if (result.ok) return;
+
+		const flattened = flattenIssues(result.issues);
+		const restored = unflattenIssues(flattened);
+		const flattenedDecoder: Decoder<typeof flattened> = value();
+
+		const unflattened: Decoder<
+			typeof flattened,
+			typeof restored,
+			Issues,
+			false
+		> = flattenedDecoder.map((issues) => unflattenIssues(issues));
+
+		expectTypeOf(unflattened).toEqualTypeOf<
+			Decoder<typeof flattened, typeof restored, Issues, false>
 		>();
 	});
 });

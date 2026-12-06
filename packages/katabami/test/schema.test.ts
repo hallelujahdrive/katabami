@@ -41,8 +41,8 @@ describe("getInputSchema", () => {
 		test("async", () => {
 			const decoder = array(
 				int().andThen((value) => {
-					return new Promise<Decoder<typeof value, never>>((resolve) =>
-						resolve(succeed(value)),
+					return new Promise<Decoder<typeof value, typeof value, never>>(
+						(resolve) => resolve(succeed(value)),
 					);
 				}),
 			);
@@ -208,8 +208,8 @@ describe("getInputSchema", () => {
 		test("async", () => {
 			const decoder = object({
 				age: int().andThen((value) => {
-					return new Promise<Decoder<typeof value, never>>((resolve) =>
-						resolve(succeed(value)),
+					return new Promise<Decoder<typeof value, typeof value, never>>(
+						(resolve) => resolve(succeed(value)),
 					);
 				}),
 				name: string(),
@@ -252,8 +252,8 @@ describe("getInputSchema", () => {
 		test("async", () => {
 			const decoder = oneOrMore(
 				int().andThen((value) => {
-					return new Promise<Decoder<typeof value, never>>((resolve) =>
-						resolve(succeed(value)),
+					return new Promise<Decoder<typeof value, typeof value, never>>(
+						(resolve) => resolve(succeed(value)),
 					);
 				}),
 			);
@@ -301,8 +301,8 @@ describe("getInputSchema", () => {
 			const decoder = record(
 				string(),
 				int().andThen((value) => {
-					return new Promise<Decoder<typeof value, never>>((resolve) =>
-						resolve(succeed(value)),
+					return new Promise<Decoder<typeof value, typeof value, never>>(
+						(resolve) => resolve(succeed(value)),
 					);
 				}),
 			);

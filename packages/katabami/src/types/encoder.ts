@@ -37,12 +37,13 @@ export type ArrayEncodeResponse<
  * Encoder interface.
  *
  * `In` is the value the caller already has. `Out` is the encoded value.
+ * `SchemaAsync` is whether schema getters return a Promise.
  */
 export interface Encoder<
 	In,
 	Out = In,
 	I extends CodecIssue = Issues,
-	S extends boolean = false,
+	SchemaAsync extends boolean = false,
 > {
 	/**
 	 * Applies another encoder chosen from the encoded value.
@@ -50,7 +51,7 @@ export interface Encoder<
 	 */
 	andThen<U, J extends CodecIssue = Issues>(
 		nextFunc: (value: Resolved<Out>) => Encoder<In, U, J>,
-	): Encoder<In, U, MergeIssues<AsIssues<I>, AsIssues<J>>, S>;
+	): Encoder<In, U, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync>;
 
 	/**
 	 * Applies another encoder chosen from the encoded value (async nextFunc).
@@ -61,7 +62,7 @@ export interface Encoder<
 		In,
 		Promise<Resolved<U>>,
 		MergeIssues<AsIssues<I>, AsIssues<J>>,
-		S
+		SchemaAsync
 	>;
 
 	/**
@@ -69,7 +70,7 @@ export interface Encoder<
 	 */
 	catch<J extends CodecIssue>(
 		catchFunc: CatchFunction<Out, I, J>,
-	): Encoder<In, Out, J, S>;
+	): Encoder<In, Out, J, SchemaAsync>;
 
 	/**
 	 * Encode a value, then serialize it as JSON text.
@@ -90,7 +91,7 @@ export interface Encoder<
 	/**
 	 * Returns the minimal schema describing the values this encoder accepts.
 	 */
-	getInputSchema(): SchemaResult<S>;
+	getInputSchema(): SchemaResult<SchemaAsync>;
 
 	/**
 	 * Returns the schema of values this encoder produces.
@@ -99,19 +100,19 @@ export interface Encoder<
 	 * Throws when `map` or `andThen` has made the output schema inaccessible.
 	 * When schema resolution is async, returns Promise; otherwise returns CodecSchema.
 	 */
-	getOutputSchema(): SchemaResult<S>;
+	getOutputSchema(): SchemaResult<SchemaAsync>;
 
 	/**
 	 * Apply a mapping function to the encoded value.
 	 */
-	map<U>(mapFunc: (value: Resolved<Out>) => U): Encoder<In, U, I, S>;
+	map<U>(mapFunc: (value: Resolved<Out>) => U): Encoder<In, U, I, SchemaAsync>;
 
 	/**
 	 * Apply an async mapping function to the encoded value.
 	 */
 	map<U>(
 		mapFunc: (value: Resolved<Out>) => Promise<U>,
-	): Encoder<In, Promise<U>, I, S>;
+	): Encoder<In, Promise<U>, I, SchemaAsync>;
 }
 
 /**
@@ -365,7 +366,10 @@ export type PathValue<T, K extends readonly string[]> = K extends readonly [
  */
 export type SchemaAsyncOfEncoder<
 	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
-> = E extends Encoder<unknown, unknown, Issues, infer S> ? S : false;
+> =
+	E extends Encoder<unknown, unknown, Issues, infer SchemaAsync>
+		? SchemaAsync
+		: false;
 
 /**
  * The input of a tuple of encoders.

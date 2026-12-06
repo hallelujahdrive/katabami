@@ -45,7 +45,7 @@ describe("replaceSchema", () => {
 	test("keeps async decode and makes schema sync", () => {
 		const decoder = replaceSchema(
 			string().andThen((value) => {
-				return new Promise<Decoder<string, never>>((resolve) =>
+				return new Promise<Decoder<string, string, never>>((resolve) =>
 					resolve(succeed(value)),
 				);
 			}),

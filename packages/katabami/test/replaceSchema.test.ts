@@ -99,7 +99,7 @@ describe("replaceSchema", () => {
 	test("preserves async decode", async () => {
 		const decoder = replaceSchema(
 			string().andThen((value) => {
-				return new Promise<Decoder<string, never>>((resolve) =>
+				return new Promise<Decoder<string, string, never>>((resolve) =>
 					resolve(succeed(value)),
 				);
 			}),

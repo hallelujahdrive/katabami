@@ -102,7 +102,7 @@ describe("StandardSchemaV1", () => {
 		describe("async", () => {
 			const decoder = array(
 				string().andThen((value) => {
-					return new Promise<Decoder<string, never>>((resolve) =>
+					return new Promise<Decoder<string, string, never>>((resolve) =>
 						resolve(succeed(value)),
 					);
 				}),
@@ -225,7 +225,7 @@ describe("StandardSchemaV1", () => {
 			const decoder = at(
 				["foo", "bar"],
 				string().andThen((value) => {
-					return new Promise<Decoder<string, never>>((resolve) =>
+					return new Promise<Decoder<string, string, never>>((resolve) =>
 						resolve(succeed(value)),
 					);
 				}),
@@ -398,13 +398,13 @@ describe("StandardSchemaV1", () => {
 			const decoder = field(
 				"foo",
 				string().andThen((value) => {
-					return new Promise<Decoder<string, never>>((resolve) =>
+					return new Promise<Decoder<string, string, never>>((resolve) =>
 						resolve(succeed(value)),
 					);
 				}),
 			).andThen((value) => {
-				return new Promise<Decoder<typeof value, never>>((resolve) =>
-					resolve(succeed(value)),
+				return new Promise<Decoder<typeof value, typeof value, never>>(
+					(resolve) => resolve(succeed(value)),
 				);
 			});
 
@@ -516,8 +516,8 @@ describe("StandardSchemaV1", () => {
 				bar: int(),
 				foo: string(),
 			}).andThen((value) => {
-				return new Promise<Decoder<typeof value, never>>((resolve) =>
-					resolve(succeed(value)),
+				return new Promise<Decoder<typeof value, typeof value, never>>(
+					(resolve) => resolve(succeed(value)),
 				);
 			});
 
@@ -713,7 +713,7 @@ describe("StandardSchemaV1", () => {
 					(foo, bar) => ({ bar, foo }),
 					field("foo", string()),
 					field("bar", int()).andThen((value) => {
-						return new Promise<Decoder<number, never>>((resolve) =>
+						return new Promise<Decoder<number, number, never>>((resolve) =>
 							resolve(succeed(value)),
 						);
 					}),
@@ -917,8 +917,8 @@ describe("StandardSchemaV1", () => {
 					bar: int(),
 					foo: string(),
 				}).andThen((value) => {
-					return new Promise<Decoder<typeof value, never>>((resolve) =>
-						resolve(succeed(value)),
+					return new Promise<Decoder<typeof value, typeof value, never>>(
+						(resolve) => resolve(succeed(value)),
 					);
 				});
 
@@ -1056,8 +1056,8 @@ describe("StandardSchemaV1", () => {
 				const decoder = object({
 					bar: object({
 						foo: string().andThen((value) => {
-							return new Promise<Decoder<typeof value, never>>((resolve) =>
-								resolve(succeed(value)),
+							return new Promise<Decoder<typeof value, typeof value, never>>(
+								(resolve) => resolve(succeed(value)),
 							);
 						}),
 					}),
@@ -1235,7 +1235,7 @@ describe("StandardSchemaV1", () => {
 			const decoder = record(
 				string(),
 				string().andThen((value) => {
-					return new Promise<Decoder<string, never>>((resolve) =>
+					return new Promise<Decoder<string, string, never>>((resolve) =>
 						resolve(succeed(value)),
 					);
 				}),
@@ -1415,7 +1415,7 @@ describe("StandardSchemaV1", () => {
 			const decoder = tuple(
 				string(),
 				int().andThen((value) => {
-					return new Promise<Decoder<number, never>>((resolve) =>
+					return new Promise<Decoder<number, number, never>>((resolve) =>
 						resolve(succeed(value)),
 					);
 				}),
@@ -1528,7 +1528,7 @@ describe("StandardSchemaV1", () => {
 			const decoder = union(
 				string(),
 				int().andThen((value) => {
-					return new Promise<Decoder<number, never>>((resolve) =>
+					return new Promise<Decoder<number, number, never>>((resolve) =>
 						resolve(succeed(value)),
 					);
 				}),
