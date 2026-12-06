@@ -88,28 +88,30 @@ export interface Decoder<
 	/**
 	 * Applies another decoder to the decoded value (sync nextFunc).
 	 *
-	 * @template U The type of the decoded value.
+	 * @template U The input of the next decoder.
+	 * @template V The output of the next decoder.
 	 * @template {CodecIssue} J The issue of the other decoder.
-	 * @param {(value: Out | Resolved<Out>) => Decoder<U, U, J>} nextFunc The function to apply the next decoder to the decoded value.
-	 * @returns {Decoder<In, U, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync>} A new decoder that applies the other decoder to the decoded value.
+	 * @param {(value: Out | Resolved<Out>) => Decoder<U, V, J>} nextFunc The function to apply the next decoder to the decoded value.
+	 * @returns {Decoder<In, V, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync>} A new decoder that applies the other decoder to the decoded value.
 	 */
-	andThen<U, J extends CodecIssue = Issues>(
-		nextFunc: (value: Resolved<Out>) => Decoder<U, U, J>,
-	): Decoder<In, U, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync>;
+	andThen<U = In, V = U, J extends CodecIssue = Issues>(
+		nextFunc: (value: Resolved<Out>) => Decoder<U, V, J>,
+	): Decoder<In, V, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync>;
 
 	/**
 	 * Applies another decoder to the decoded value (async nextFunc).
 	 *
-	 * @template U The type of the decoded value.
+	 * @template U The input of the next decoder.
+	 * @template V The output of the next decoder.
 	 * @template {CodecIssue} J The issue of the other decoder.
-	 * @param {(value: Out | Resolved<Out>) => Promise<Decoder<U, U, J>>} nextFunc The function to apply the next decoder to the decoded value.
-	 * @returns {Decoder<In, Promise<Resolved<U>>, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync>} A new decoder that applies the other decoder to the decoded value.
+	 * @param {(value: Out | Resolved<Out>) => Promise<Decoder<U, V, J>>} nextFunc The function to apply the next decoder to the decoded value.
+	 * @returns {Decoder<In, Promise<Resolved<V>>, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync>} A new decoder that applies the other decoder to the decoded value.
 	 */
-	andThen<U, J extends CodecIssue = Issues>(
-		nextFunc: (value: Resolved<Out>) => Promise<Decoder<U, U, J>>,
+	andThen<U = In, V = U, J extends CodecIssue = Issues>(
+		nextFunc: (value: Resolved<Out>) => Promise<Decoder<U, V, J>>,
 	): Decoder<
 		In,
-		Promise<Resolved<U>>,
+		Promise<Resolved<V>>,
 		MergeIssues<AsIssues<I>, AsIssues<J>>,
 		SchemaAsync
 	>;

@@ -20,6 +20,7 @@ const {
 	field,
 	index,
 	int,
+	lazy,
 	literal,
 	map,
 	nullable,
@@ -770,6 +771,45 @@ describe("Decoder", () => {
 				expectTypeOf<
 					StandardSchemaV1.InferOutput<typeof _decoder>
 				>().toEqualTypeOf<number>();
+			});
+
+			test("accepts a next decoder whose input and output differ", () => {
+				const _decoder = string().andThen((value) =>
+					string().map(() => value.length),
+				);
+
+				expectTypeOf<
+					StandardSchemaV1.InferInput<typeof _decoder>
+				>().toEqualTypeOf<string>();
+				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<number>();
+				expectTypeOf<
+					StandardSchemaV1.InferOutput<typeof _decoder>
+				>().toEqualTypeOf<number>();
+			});
+
+			test("async next decoder keeps its own output", () => {
+				const _decoder = string().andThen((value) =>
+					Promise.resolve(string().map(() => value.length)),
+				);
+
+				expectTypeOf<
+					StandardSchemaV1.InferInput<typeof _decoder>
+				>().toEqualTypeOf<string>();
+				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<Promise<number>>();
+				expectTypeOf<
+					StandardSchemaV1.InferOutput<typeof _decoder>
+				>().toEqualTypeOf<number>();
+			});
+		});
+
+		describe("lazy", () => {
+			test("keeps a decoder whose input and output differ", () => {
+				const _decoder = lazy(() => string().map((value) => value.length));
+
+				expectTypeOf<
+					StandardSchemaV1.InferInput<typeof _decoder>
+				>().toEqualTypeOf<string>();
+				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<number>();
 			});
 		});
 

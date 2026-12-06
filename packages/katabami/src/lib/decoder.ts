@@ -474,21 +474,22 @@ export class Codec<
 
 	/**
 	 * Applies another decoder to the decoded value.
-	 * @template U
-	 * @template {IssuesOfType<TypeOf<U>>} J
-	 * @param {(value: Resolved<T>) => Awaitable<IDecoder<Resolved<U>, Resolved<U>, J>>} nextFunc
-	 * @returns {IDecoder<In, U, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync>}
+	 * @template U The input of the next decoder.
+	 * @template V The output of the next decoder.
+	 * @template {IssuesOfType<TypeOf<V>>} J
+	 * @param {(value: Resolved<T>) => Awaitable<IDecoder<U, V, J>>} nextFunc
+	 * @returns {IDecoder<In, V, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync>}
 	 */
-	public andThen<U, J extends CodecIssue = IssuesOfType<TypeOf<U>>>(
-		nextFunc: (value: Resolved<T>) => Awaitable<IDecoder<U, U, J>>,
-	): IDecoder<In, U, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync> {
-		return new Codec<U, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync, In>(
+	public andThen<U, V = U, J extends CodecIssue = IssuesOfType<TypeOf<V>>>(
+		nextFunc: (value: Resolved<T>) => Awaitable<IDecoder<U, V, J>>,
+	): IDecoder<In, V, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync> {
+		return new Codec<V, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync, In>(
 			andThenFunc.call(
 				this,
 				nextFunc as unknown as (
 					value: unknown,
-				) => Awaitable<IDecoder<unknown, unknown, CodecIssue>>,
-			) as DecodeFunction<U, MergeIssues<AsIssues<I>, AsIssues<J>>>,
+				) => Awaitable<IDecoder<unknown, V, CodecIssue>>,
+			) as DecodeFunction<V, MergeIssues<AsIssues<I>, AsIssues<J>>>,
 			undefined,
 			{
 				input: this.schemaDescriptor.input,
@@ -700,62 +701,62 @@ export class Codec<
 /**
  * Applies another decoder to the decoded value.
  * @template T
- * @template U
+ * @template V The output of the next decoder.
  * @template {IssuesOfType<TypeOf<T>>} I
- * @template {IssuesOfType<TypeOf<U>>} J
- * @param {(value: Resolved<T>) => Awaitable<IDecoder<U, U, J>>} nextFunc
- * @returns {IDecoder<U, U, I | J>}
+ * @template {IssuesOfType<TypeOf<V>>} J
+ * @param {(value: Resolved<T>) => Awaitable<IDecoder<unknown, V, J>>} nextFunc
+ * @returns {IDecoder<unknown, V, I | J>}
  */
 function andThenFunc<
 	T,
-	U,
+	V,
 	I extends CodecIssue = IssuesOfType<TypeOf<T>>,
-	J extends CodecIssue = IssuesOfType<TypeOf<U>>,
+	J extends CodecIssue = IssuesOfType<TypeOf<V>>,
 >(
 	this: Codec<T, I, boolean, unknown>,
-	nextFunc: (value: Resolved<T>) => Awaitable<IDecoder<U, U, J>>,
-): (value: unknown) => Awaitable<Result<U, AsIssues<I> | AsIssues<J>>> {
+	nextFunc: (value: Resolved<T>) => Awaitable<IDecoder<unknown, V, J>>,
+): (value: unknown) => Awaitable<Result<V, AsIssues<I> | AsIssues<J>>> {
 	return (value) => {
 		const res = this.decodeValue(value);
 
 		return mapAwaitable(
 			res as Awaitable<Result<Resolved<T>, AsIssues<I>>>,
 			(res) => {
-				if (!res.ok) return res as Result<U, AsIssues<I> | AsIssues<J>>;
+				if (!res.ok) return res as Result<V, AsIssues<I> | AsIssues<J>>;
 
 				return andThenHelper.call(
 					this,
 					nextFunc(res.value as Resolved<T>),
 					value,
-				) as Awaitable<Result<U, AsIssues<I> | AsIssues<J>>>;
+				) as Awaitable<Result<V, AsIssues<I> | AsIssues<J>>>;
 			},
-		) as Awaitable<Result<U, AsIssues<I> | AsIssues<J>>>;
+		) as Awaitable<Result<V, AsIssues<I> | AsIssues<J>>>;
 	};
 }
 
 /**
  * Applies another decoder to the decoded value.
  * @template T
- * @template U
+ * @template V The output of the next decoder.
  * @template {IssuesOfType<TypeOf<T>>} I
- * @template {IssuesOfType<TypeOf<U>>} J
- * @param {Awaitable<IDecoder<U, U, J>>} nextDecoder
+ * @template {IssuesOfType<TypeOf<V>>} J
+ * @param {Awaitable<IDecoder<unknown, V, J>>} nextDecoder
  * @param {unknown} value
- * @returns {Awaitable<Result<U, I | J>>}
+ * @returns {Awaitable<Result<V, I | J>>}
  */
 function andThenHelper<
 	T,
-	U,
+	V,
 	I extends CodecIssue = IssuesOfType<TypeOf<T>>,
-	J extends CodecIssue = IssuesOfType<TypeOf<U>>,
+	J extends CodecIssue = IssuesOfType<TypeOf<V>>,
 >(
 	this: Codec<T, I, boolean, unknown>,
-	nextDecoder: Awaitable<IDecoder<U, U, J>>,
+	nextDecoder: Awaitable<IDecoder<unknown, V, J>>,
 	value: unknown,
-): Awaitable<Result<U, AsIssues<I> | AsIssues<J>>> {
+): Awaitable<Result<V, AsIssues<I> | AsIssues<J>>> {
 	return mapAwaitable(nextDecoder, (nextDecoder) =>
 		nextDecoder.decodeValue(value),
-	) as Result<U, AsIssues<I> | AsIssues<J>>;
+	) as Result<V, AsIssues<I> | AsIssues<J>>;
 }
 
 function mapFunc<T, U, I extends CodecIssue = IssuesOfType<TypeOf<T>>>(
@@ -1299,18 +1300,18 @@ const decodeIndexFunc = <
 
 /**
  * Helper function to decode a lazy decoder.
- * @template T - The type of the value.
+ * @template Out - The decoded value.
  * @template {Issues} I The type of the issues.
- * @param {() => Awaitable<IDecoder<T, T, I>>} lazyFunc - The lazy function to decode the value.
- * @returns {Awaitable<Result<T, I>>} The decoded value or an error with issues.
+ * @param {() => Awaitable<IDecoder<unknown, Out, I>>} lazyFunc - The lazy function to decode the value.
+ * @returns {Awaitable<Result<Out, I>>} The decoded value or an error with issues.
  */
-const decodeLazyFunc = <T, I extends CodecIssue = Issues>(
-	lazyFunc: () => Awaitable<IDecoder<T, T, I>>,
-): DecodeFunction<T, AsIssues<I>> => {
+const decodeLazyFunc = <Out, I extends CodecIssue = Issues>(
+	lazyFunc: () => Awaitable<IDecoder<unknown, Out, I>>,
+): DecodeFunction<Out, AsIssues<I>> => {
 	return (value) =>
 		mapAwaitable(lazyFunc(), (decoder) =>
 			decoder.decodeValue(value),
-		) as Awaitable<Result<T, AsIssues<I>>>;
+		) as Awaitable<Result<Out, AsIssues<I>>>;
 };
 
 /**
@@ -2057,40 +2058,43 @@ export function int(): IDecoder<
 
 /**
  * Create a decoder that lazily decodes the value.
- * @template T - The type of the value.
+ * @template In The input of the decoder.
+ * @template Out The output of the decoder.
  * @template {Issues} I The type of the issues.
- * @param {() => IDecoder<T, T, I>} lazyFunc The function to lazily decode the value.
- * @returns {IDecoder<T, T, I>} A decoder that lazily decodes the value.
+ * @param {() => IDecoder<In, Out, I>} lazyFunc The function to lazily decode the value.
+ * @returns {IDecoder<In, Out, I>} A decoder that lazily decodes the value.
  */
-export function lazy<T, I extends CodecIssue = Issues>(
-	lazyFunc: () => IDecoder<T, T, I>,
-): IDecoder<T, T, I, SchemaAsyncOf<IDecoder<T, T, I>>>;
+export function lazy<In, Out, I extends CodecIssue = Issues>(
+	lazyFunc: () => IDecoder<In, Out, I>,
+): IDecoder<In, Out, I, SchemaAsyncOf<IDecoder<In, Out, I>>>;
 /**
  * Create a decoder that lazily decodes the value.
- * @template T - The type of the value.
+ * @template In The input of the decoder.
+ * @template Out The output of the decoder.
  * @template {Issues} I The type of the issues.
- * @param {() => Promise<IDecoder<T, T, I>>} lazyFunc The function to lazily decode the value.
- * @returns {IDecoder<Promise<T>, Promise<T>, I>} A decoder that lazily decodes the value.
+ * @param {() => Promise<IDecoder<In, Out, I>>} lazyFunc The function to lazily decode the value.
+ * @returns {IDecoder<In, Promise<Out>, I>} A decoder that lazily decodes the value.
  */
-export function lazy<T, I extends CodecIssue = Issues>(
-	lazyFunc: () => Promise<IDecoder<T, T, I>>,
-): IDecoder<Promise<T>, Promise<T>, I, true>;
+export function lazy<In, Out, I extends CodecIssue = Issues>(
+	lazyFunc: () => Promise<IDecoder<In, Out, I>>,
+): IDecoder<In, Promise<Out>, I, true>;
 /**
  * Create a decoder that lazily decodes the value.
- * @template T - The type of the value.
+ * @template In The input of the decoder.
+ * @template Out The output of the decoder.
  * @template {Issues} I The type of the issues.
- * @param {() => Awaitable<IDecoder<T, T, I>>} lazyFunc The function to lazily decode the value.
- * @returns {IDecoder<T, T, I>} A decoder that lazily decodes the value.
+ * @param {() => Awaitable<IDecoder<In, Out, I>>} lazyFunc The function to lazily decode the value.
+ * @returns {IDecoder<In, Out, I>} A decoder that lazily decodes the value.
  */
-export function lazy<T, I extends CodecIssue = Issues>(
-	lazyFunc: () => Awaitable<IDecoder<T, T, I>>,
-): IDecoder<T, T, I, SchemaAsyncOf<IDecoder<T, T, I>> | true> {
-	return new Codec<T, I>(
+export function lazy<In, Out, I extends CodecIssue = Issues>(
+	lazyFunc: () => Awaitable<IDecoder<In, Out, I>>,
+): IDecoder<In, Out, I, SchemaAsyncOf<IDecoder<In, Out, I>> | true> {
+	return new Codec<Out, I, false, In>(
 		decodeLazyFunc(lazyFunc),
 		undefined,
 		lazySchemaDescriptor(lazyFunc),
 		returnsPromise(lazyFunc as (value: never) => unknown),
-	) as IDecoder<T, T, I, SchemaAsyncOf<IDecoder<T, T, I>> | true>;
+	) as IDecoder<In, Out, I, SchemaAsyncOf<IDecoder<In, Out, I>> | true>;
 }
 
 /**
@@ -2153,7 +2157,7 @@ export function map<
  *
  * @template T The type of the value.
  * @template {IssuesOfType<TypeOf<T>>} I The type of the issues.
- * @param {IDecoder<T, T, I>} decoder The decoder to make nullable.
+ * @param {IDecoder<any, T, I, SchemaAsync>} decoder The decoder to make nullable.
  * @returns {IDecoder<NullableDecodeResponse<T>, NullableDecodeResponse<T>, I>} A decoder that accepts either the original value or null.
  */
 export function nullable<
@@ -2312,7 +2316,7 @@ export function oneOrMore<
  *
  * @template T The type of the value.
  * @template {IssuesOfType<TypeOf<T>>} I The type of the issues.
- * @param {IDecoder<T, T, I>} decoder The decoder to make optional.
+ * @param {IDecoder<any, T, I, SchemaAsync>} decoder The decoder to make optional.
  * @returns {IDecoder<OptionalDecodeResponse<T>, OptionalDecodeResponse<T>, I>} A decoder that accepts either the original value or undefined.
  */
 export function optional<
