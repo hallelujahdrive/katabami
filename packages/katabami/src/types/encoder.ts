@@ -1,6 +1,6 @@
 import type { CatchFunction, DecodeResult, SchemaResult } from "./decoder";
 import type { TypeKeys } from "./format";
-import type { Resolved } from "./helpers";
+import type { Awaitable, Resolved } from "./helpers";
 import type {
 	_Issues,
 	AsIssues,
@@ -48,19 +48,31 @@ export interface Encoder<
 	/**
 	 * Applies another encoder chosen from the encoded value.
 	 * The next encoder reads the original input.
+	 *
+	 * @template U The input of the next encoder.
+	 * @template V The output of the next encoder.
+	 * @template {CodecIssue} J The issue of the other encoder.
+	 * @param {(value: Resolved<Out>) => Encoder<U, V, J>} nextFunc The function that chooses the next encoder.
+	 * @returns {Encoder<In, V, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync>} An encoder that keeps this input and uses the next encoder's output.
 	 */
-	andThen<U, J extends CodecIssue = Issues>(
-		nextFunc: (value: Resolved<Out>) => Encoder<In, U, J>,
-	): Encoder<In, U, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync>;
+	andThen<U = In, V = U, J extends CodecIssue = Issues>(
+		nextFunc: (value: Resolved<Out>) => Encoder<U, V, J>,
+	): Encoder<In, V, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync>;
 
 	/**
 	 * Applies another encoder chosen from the encoded value (async nextFunc).
+	 *
+	 * @template U The input of the next encoder.
+	 * @template V The output of the next encoder.
+	 * @template {CodecIssue} J The issue of the other encoder.
+	 * @param {(value: Resolved<Out>) => Promise<Encoder<U, V, J>>} nextFunc The function that chooses the next encoder.
+	 * @returns {Encoder<In, Promise<Resolved<V>>, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync>} An encoder that keeps this input and uses the next encoder's output.
 	 */
-	andThen<U, J extends CodecIssue = Issues>(
-		nextFunc: (value: Resolved<Out>) => Promise<Encoder<In, U, J>>,
+	andThen<U = In, V = U, J extends CodecIssue = Issues>(
+		nextFunc: (value: Resolved<Out>) => Promise<Encoder<U, V, J>>,
 	): Encoder<
 		In,
-		Promise<Resolved<U>>,
+		Promise<Resolved<V>>,
 		MergeIssues<AsIssues<I>, AsIssues<J>>,
 		SchemaAsync
 	>;
@@ -362,6 +374,26 @@ export type PathValue<T, K extends readonly string[]> = K extends readonly [
 	: T;
 
 /**
+ * The input type of a record encoder.
+ * Keys are the key encoder's input.
+ */
+export type RecordEncodeInput<
+	K extends Encoder<unknown, Awaitable<PropertyKey>, CodecIssue, boolean>,
+	V extends Encoder<unknown, unknown, CodecIssue, boolean>,
+> = Record<RecordKeyOf<EncoderInput<K>>, EncoderInput<V>>;
+
+/**
+ * The response type of a record encoder.
+ * Keys are the key encoder's output. A promised key output wraps the record.
+ */
+export type RecordEncodeResponse<
+	K extends Encoder<unknown, Awaitable<PropertyKey>, CodecIssue, boolean>,
+	V extends Encoder<unknown, unknown, CodecIssue, boolean>,
+> = [EncoderOutput<K>] extends [Resolved<EncoderOutput<K>>]
+	? Record<RecordKeyOf<EncoderOutput<K>>, EncoderOutput<V>>
+	: Promise<Record<RecordKeyOf<Resolved<EncoderOutput<K>>>, EncoderOutput<V>>>;
+
+/**
  * Whether an encoder resolves its schema asynchronously.
  */
 export type SchemaAsyncOfEncoder<
@@ -432,6 +464,8 @@ type ObjectEncodersHavePromise<
 }
 	? false
 	: true;
+
+type RecordKeyOf<K> = [K] extends [PropertyKey] ? K : string;
 
 type TupleEncodeIssueShape<
 	T extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],

@@ -164,12 +164,12 @@ describe("encoder", () => {
 		expect(raw.getOutputSchema()).toEqual({ kind: "unknown" });
 	});
 
-	test("from checks unknown input with a decoder", async () => {
+	test("from checks the decoder input", async () => {
 		const name = encoder.from(decoder.string());
 		const lazyName = encoder.from(decoder.lazy(async () => decoder.string()));
 
 		expect(name.encodeValue("Ada")).toEqual({ ok: true, value: "Ada" });
-		expect(name.encodeValue(1).ok).toBe(false);
+		expect(name.encodeValue(1 as unknown as string).ok).toBe(false);
 		expect(name.encodeString("Ada")).toEqual({ ok: true, value: '"Ada"' });
 		expect(name.getInputSchema()).toEqual({ kind: "string" });
 		expect(name.getOutputSchema()).toEqual({ kind: "string" });

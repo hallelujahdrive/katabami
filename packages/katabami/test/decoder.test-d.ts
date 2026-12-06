@@ -561,8 +561,25 @@ describe("Decoder", () => {
 		test("literal keys", () => {
 			const _decoder = record(union(literal("a"), literal("b")), number());
 
+			expectTypeOf<
+				StandardSchemaV1.InferInput<typeof _decoder>
+			>().toEqualTypeOf<Record<"a" | "b", number>>();
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
 				Record<"a" | "b", number>
+			>();
+		});
+
+		test("key input and output can differ", () => {
+			const _decoder = record(
+				string().map((key) => key.length),
+				number(),
+			);
+
+			expectTypeOf<
+				StandardSchemaV1.InferInput<typeof _decoder>
+			>().toEqualTypeOf<Record<string, number>>();
+			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
+				Record<number, number>
 			>();
 		});
 
@@ -587,17 +604,26 @@ describe("Decoder", () => {
 				number(),
 			);
 
+			expectTypeOf<
+				StandardSchemaV1.InferInput<typeof _decoder>
+			>().toEqualTypeOf<Record<string, number>>();
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
 				Promise<Record<string, number>>
 			>();
 		});
 
-		test("key decoder must decode PropertyKey", () => {
+		test("key decoder output must be a property key", () => {
 			expectTypeOf<Parameters<typeof record>[0]>().toEqualTypeOf<
-				Decoder<Awaitable<PropertyKey>>
+				Decoder<unknown, Awaitable<PropertyKey>>
 			>();
 			expectTypeOf(string()).toExtend<Parameters<typeof record>[0]>();
+			expectTypeOf(string().map((key) => key.length)).toExtend<
+				Parameters<typeof record>[0]
+			>();
 			expectTypeOf(boolean()).not.toExtend<Parameters<typeof record>[0]>();
+			expectTypeOf(string().map(() => true)).not.toExtend<
+				Parameters<typeof record>[0]
+			>();
 		});
 	});
 

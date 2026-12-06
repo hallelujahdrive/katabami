@@ -140,6 +140,30 @@ describe("Encoder", () => {
 		encoder.index<[string, number]>()(0, encoder.int());
 	});
 
+	test("andThen accepts an encoder whose input and output differ", () => {
+		const encoded = encoder
+			.string()
+			.andThen((value) => encoder.string().map(() => value.length));
+
+		expectTypeOf<
+			Parameters<typeof encoded.encodeValue>[0]
+		>().toEqualTypeOf<string>();
+		expectTypeOf<Infer<typeof encoded>>().toEqualTypeOf<number>();
+	});
+
+	test("async andThen keeps the next encoder output", () => {
+		const encoded = encoder
+			.string()
+			.andThen((value) =>
+				Promise.resolve(encoder.string().map(() => value.length)),
+			);
+
+		expectTypeOf<
+			Parameters<typeof encoded.encodeValue>[0]
+		>().toEqualTypeOf<string>();
+		expectTypeOf<Infer<typeof encoded>>().toEqualTypeOf<Promise<number>>();
+	});
+
 	test("map keeps the input and changes the output", () => {
 		const length = encoder.string().map((value) => value.length);
 
@@ -149,21 +173,29 @@ describe("Encoder", () => {
 		>().toEqualTypeOf<string>();
 	});
 
-	test("from accepts unknown and returns the decoder output", () => {
+	test("from uses the decoder input and output", () => {
 		const decoded = decoder.string();
 		const encoded = encoder.from(decoded);
+		const mapped = encoder.from(decoder.string().map((value) => value.length));
 		const lazyDecoded = decoder.lazy(async () => decoder.string());
 		const lazyEncoded = encoder.from(lazyDecoded);
 
+		expectTypeOf<
+			Parameters<typeof encoded.encodeValue>[0]
+		>().toEqualTypeOf<string>();
 		expectTypeOf<Infer<typeof encoded>>().toEqualTypeOf<
 			Infer<typeof decoded>
 		>();
 		expectTypeOf<
-			Parameters<typeof encoded.encodeValue>[0]
-		>().toEqualTypeOf<unknown>();
+			Parameters<typeof mapped.encodeValue>[0]
+		>().toEqualTypeOf<string>();
+		expectTypeOf<Infer<typeof mapped>>().toEqualTypeOf<number>();
 		expectTypeOf(encoded.getInputSchema()).toEqualTypeOf(
 			decoded.getInputSchema(),
 		);
+		expectTypeOf<
+			Parameters<typeof lazyEncoded.encodeValue>[0]
+		>().toEqualTypeOf<string>();
 		expectTypeOf<Infer<typeof lazyEncoded>>().toEqualTypeOf<
 			Infer<typeof lazyDecoded>
 		>();
@@ -222,5 +254,35 @@ describe("Encoder", () => {
 			encoder.field<T, number>("name", encoder.int());
 
 		return generic;
+	});
+
+	test("record key input and output can differ", () => {
+		const encoded = encoder.record(
+			encoder.string().map((key) => key.length),
+			encoder.number(),
+		);
+		const asyncKey = encoder.record(
+			encoder.string().map((key) => Promise.resolve(key.length)),
+			encoder.number(),
+		);
+
+		expectTypeOf<Parameters<typeof encoded.encodeValue>[0]>().toEqualTypeOf<
+			Record<string, number>
+		>();
+		expectTypeOf<Infer<typeof encoded>>().toEqualTypeOf<
+			Record<number, number>
+		>();
+		expectTypeOf<Parameters<typeof asyncKey.encodeValue>[0]>().toEqualTypeOf<
+			Record<string, number>
+		>();
+		expectTypeOf<Infer<typeof asyncKey>>().toEqualTypeOf<
+			Promise<Record<number, number>>
+		>();
+		expectTypeOf(encoder.string().map((key) => key.length)).toExtend<
+			Parameters<typeof encoder.record>[0]
+		>();
+		expectTypeOf(encoder.boolean()).not.toExtend<
+			Parameters<typeof encoder.record>[0]
+		>();
 	});
 });

@@ -23,6 +23,8 @@ import type {
 	OneOrMoreEncodeResponse,
 	OptionalEncodeResponse,
 	PathValue,
+	RecordEncodeInput,
+	RecordEncodeResponse,
 	SchemaAsyncOfEncoder,
 	TupleEncodeInput,
 	TupleEncodeIssues,
@@ -31,6 +33,7 @@ import type {
 	UnionEncodeResponse,
 } from "../types/encoder";
 import type { IssueMessageKeys, TypeKeys } from "../types/format";
+import type { Awaitable } from "../types/helpers";
 import type { CodecIssue, Issue, Issues } from "../types/issue";
 import type { Primitive } from "../types/primitive";
 import type { CodecSchema } from "../types/schema";
@@ -485,12 +488,12 @@ export function field(
 }
 
 /**
- * Returns an encoder that accepts unknown input and checks it with a decoder.
+ * Returns an encoder that accepts the decoder's input and checks it with that decoder.
  */
 export function from<D extends Decoder<unknown, unknown, CodecIssue, boolean>>(
 	decoder: D,
 ): Encoder<
-	unknown,
+	D extends Decoder<infer In, any, CodecIssue, boolean> ? In : never,
 	D extends Decoder<any, infer Out, CodecIssue, boolean> ? Out : never,
 	D extends Decoder<unknown, unknown, infer I, boolean> ? I : never,
 	SchemaAsyncOf<D>
@@ -720,14 +723,14 @@ export function optional<
  * Encodes a record.
  */
 export function record<
-	K extends Encoder<PropertyKey, PropertyKey, CodecIssue, boolean>,
+	K extends Encoder<unknown, Awaitable<PropertyKey>, CodecIssue, boolean>,
 	V extends Encoder<unknown, unknown, CodecIssue, boolean>,
 >(
 	key: K,
 	value: V,
 ): Encoder<
-	Record<EncoderOutput<K> & PropertyKey, EncoderInput<V>>,
-	Record<EncoderOutput<K> & PropertyKey, EncoderOutput<V>>,
+	RecordEncodeInput<K, V>,
+	RecordEncodeResponse<K, V>,
 	IssueArgOf<ReturnType<typeof decodeRecord>>,
 	[SchemaAsyncOfEncoder<K>, SchemaAsyncOfEncoder<V>] extends [false, false]
 		? false

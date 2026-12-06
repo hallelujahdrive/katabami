@@ -31,6 +31,7 @@ import type {
 	OneOrMoreDecodeResponse,
 	OptionalDecodeResponse,
 	Primitive,
+	RecordDecodeInput,
 	RecordDecodeIssues,
 	RecordDecodeResponse,
 	RecordSchemaHasPromise,
@@ -1448,13 +1449,13 @@ const decodeObjectFunc =
 
 /**
  * Helper function to decode a record.
- * @template {IDecoder<Awaitable<PropertyKey>>} K - The decoder to use for keys.
+ * @template {IDecoder<unknown, Awaitable<PropertyKey>>} K - The decoder to use for keys.
  * @template {IDecoder<unknown>} V - The decoder to use for values.
  * @param {Array<[string, Result<unknown, Issues>, Result<unknown, Issues>]>} results - The key and value decode results.
  * @returns {Result<RecordDecodeResponse<K, V>, RecordDecodeIssues<K, V, Issue<"record", "issue.invalidRecord", undefined> | Issue<"record", "issue.invalidRecordKey", { key: string }>>>} The result of the record decoder.
  */
 const decodeRecordHelper = <
-	K extends IDecoder<Awaitable<PropertyKey>>,
+	K extends IDecoder<unknown, Awaitable<PropertyKey>>,
 	V extends IDecoder<unknown>,
 >(
 	results: Array<[string, Result<unknown, Issues>, Result<unknown, Issues>]>,
@@ -1532,14 +1533,17 @@ const decodeRecordHelper = <
 
 /**
  * Creates a decoder that decodes a record.
- * @template {IDecoder<Awaitable<PropertyKey>>} K - The decoder to use for keys.
+ * @template {IDecoder<unknown, Awaitable<PropertyKey>>} K - The decoder to use for keys.
  * @template {IDecoder<unknown>} V - The decoder to use for values.
  * @param {K} keyDecoder - The decoder to use for keys.
  * @param {V} valueDecoder - The decoder to use for values.
  * @returns {DecodeFunction<RecordDecodeResponse<K, V>, RecordDecodeIssues<K, V, Issue<"record", "issue.invalidRecord", undefined> | Issue<"record", "issue.invalidRecordKey", { key: string }> | Issue<"record", "issue.unexpectedType", { expected: "type.object"; received: TypeKeys }>>>} A decoder that decodes a record.
  */
 const decodeRecordFunc =
-	<K extends IDecoder<Awaitable<PropertyKey>>, V extends IDecoder<unknown>>(
+	<
+		K extends IDecoder<unknown, Awaitable<PropertyKey>>,
+		V extends IDecoder<unknown>,
+	>(
 		keyDecoder: K,
 		valueDecoder: V,
 	): DecodeFunction<
@@ -2352,20 +2356,20 @@ export function optional<
 /**
  * Creates a decoder that decodes a record.
  *
- * @template {IDecoder<Awaitable<PropertyKey>>} K The decoder to use for keys.
+ * @template {IDecoder<unknown, Awaitable<PropertyKey>>} K The decoder to use for keys.
  * @template {IDecoder<unknown>} V The decoder to use for values.
  * @param {K} key The decoder to use for keys.
  * @param {V} value The decoder to use for values.
- * @returns {IDecoder<RecordDecodeResponse<K, V>, RecordDecodeResponse<K, V>, RecordDecodeIssues<K, V, Issue<"record", "issue.invalidRecord", undefined> | Issue<"record", "issue.invalidRecordKey", { key: string }> | Issue<"record", "issue.unexpectedType", { expected: "type.object"; received: TypeKeys }>>>} A decoder that decodes a record.
+ * @returns {IDecoder<RecordDecodeInput<K, V>, RecordDecodeResponse<K, V>, RecordDecodeIssues<K, V, Issue<"record", "issue.invalidRecord", undefined> | Issue<"record", "issue.invalidRecordKey", { key: string }> | Issue<"record", "issue.unexpectedType", { expected: "type.object"; received: TypeKeys }>>>} A decoder that decodes a record.
  */
 export function record<
-	K extends IDecoder<Awaitable<PropertyKey>>,
+	K extends IDecoder<unknown, Awaitable<PropertyKey>>,
 	V extends IDecoder<unknown>,
 >(
 	key: K,
 	value: V,
 ): IDecoder<
-	RecordDecodeResponse<K, V>,
+	RecordDecodeInput<K, V>,
 	RecordDecodeResponse<K, V>,
 	RecordDecodeIssues<
 		K,
@@ -2393,7 +2397,8 @@ export function record<
 					{ expected: "type.object"; received: TypeKeys }
 			  >
 		>,
-		[SchemaAsyncOf<K>, SchemaAsyncOf<V>] extends [false, false] ? false : true
+		[SchemaAsyncOf<K>, SchemaAsyncOf<V>] extends [false, false] ? false : true,
+		RecordDecodeInput<K, V>
 	>(
 		decodeRecordFunc(key, value),
 		undefined,

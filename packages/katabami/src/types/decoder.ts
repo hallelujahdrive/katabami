@@ -400,10 +400,28 @@ export type OptionalDecodeResponse<T> =
 	T extends Promise<unknown> ? Promise<Resolved<T> | undefined> : T | undefined;
 
 /**
+ * The input type of a record decoder.
+ * Keys are the key decoder's input. Values match {@link RecordDecodeResponse}.
+ */
+export type RecordDecodeInput<
+	K extends Decoder<unknown, Awaitable<PropertyKey>>,
+	V extends Decoder<unknown>,
+> =
+	K extends Decoder<infer Key, any, any, any>
+		? V extends Decoder<any, infer Value, any, any>
+			? [Key] extends [Resolved<Key>]
+				? [Value] extends [Resolved<Value>]
+					? Record<RecordKeyOf<Key>, Value>
+					: Promise<Record<RecordKeyOf<Key>, Resolved<Value>>>
+				: Promise<Record<RecordKeyOf<Resolved<Key>>, Resolved<Value>>>
+			: never
+		: never;
+
+/**
  * The issues type of a record decoder.
  */
 export type RecordDecodeIssues<
-	K extends Decoder<Awaitable<PropertyKey>>,
+	K extends Decoder<unknown, Awaitable<PropertyKey>>,
 	V extends Decoder<unknown>,
 	I extends Issue = Issue,
 > =
@@ -423,9 +441,10 @@ export type RecordDecodeIssues<
 
 /**
  * The response type of a record decoder.
+ * Keys are the key decoder's output.
  */
 export type RecordDecodeResponse<
-	K extends Decoder<Awaitable<PropertyKey>>,
+	K extends Decoder<unknown, Awaitable<PropertyKey>>,
 	V extends Decoder<unknown>,
 > =
 	K extends Decoder<any, infer Key, any, any>
