@@ -53,5 +53,5 @@
 		"types:check": "tsc --noEmit --pretty"
 	},
 	"type": "module",
-	"version": "0.5.3"
+	"version": "0.5.4-beta.0"
 }
