@@ -485,11 +485,11 @@ export class Codec<
 		nextFunc: (value: Resolved<T>) => Awaitable<IDecoder<U, V, J>>,
 	): IDecoder<In, V, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync> {
 		return new Codec<V, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync, In>(
-			andThenFunc.call(
+			(andThenFunc<T, V, I, J>).call(
 				this,
 				nextFunc as unknown as (
-					value: unknown,
-				) => Awaitable<IDecoder<unknown, V, CodecIssue>>,
+					value: Resolved<T>,
+				) => Awaitable<IDecoder<unknown, V, J>>,
 			) as DecodeFunction<V, MergeIssues<AsIssues<I>, AsIssues<J>>>,
 			undefined,
 			{
@@ -669,10 +669,7 @@ export class Codec<
 		_mapFunc: (value: Resolved<T>) => U,
 	): IDecoder<In, U, I, SchemaAsync> {
 		return new Codec<U, I, SchemaAsync, In>(
-			mapFunc.call(
-				this,
-				_mapFunc as (value: unknown) => unknown,
-			) as DecodeFunction<U, AsIssues<I>>,
+			(mapFunc<T, U, I>).call(this, _mapFunc) as DecodeFunction<U, AsIssues<I>>,
 			undefined,
 			{
 				input: this.schemaDescriptor.input,
@@ -725,11 +722,10 @@ function andThenFunc<
 			(res) => {
 				if (!res.ok) return res as Result<V, AsIssues<I> | AsIssues<J>>;
 
-				return andThenHelper.call(
-					this,
+				return andThenHelper<T, V, I, J>(
 					nextFunc(res.value as Resolved<T>),
 					value,
-				) as Awaitable<Result<V, AsIssues<I> | AsIssues<J>>>;
+				);
 			},
 		) as Awaitable<Result<V, AsIssues<I> | AsIssues<J>>>;
 	};
@@ -751,7 +747,6 @@ function andThenHelper<
 	I extends CodecIssue = IssuesOfType<TypeOf<T>>,
 	J extends CodecIssue = IssuesOfType<TypeOf<V>>,
 >(
-	this: Codec<T, I, boolean, unknown>,
 	nextDecoder: Awaitable<IDecoder<unknown, V, J>>,
 	value: unknown,
 ): Awaitable<Result<V, AsIssues<I> | AsIssues<J>>> {
@@ -991,7 +986,7 @@ const decodeArrayFunc =
 				issues: createIssues("array", "issue.unexpectedType", {
 					expected: "type.array",
 					received: typeOf(value),
-				}) as ArrayDecodeIssues<
+				}) as unknown as ArrayDecodeIssues<
 					U,
 					Issue<
 						"array",
@@ -1033,7 +1028,7 @@ const decodeArrayHelper = <T, U extends IDecoder<any, T, any, any>>(
 				"issue.invalidArrayElements",
 				undefined,
 				Object.fromEntries(issues.map(([i, result]) => [i, result.issues])),
-			) as ArrayDecodeIssues<
+			) as unknown as ArrayDecodeIssues<
 				U,
 				Issue<"array", string, { expected: string; received: string }>
 			>,
@@ -1080,7 +1075,7 @@ const decodeOneOrMoreFunc =
 				issues: createIssues("array", "issue.invalidArrayLength", {
 					expected: 1,
 					received: 0,
-				}) as ArrayDecodeIssues<
+				}) as unknown as ArrayDecodeIssues<
 					U,
 					Issue<
 						"array",
