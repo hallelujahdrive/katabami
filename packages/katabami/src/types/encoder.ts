@@ -1,4 +1,9 @@
-import type { CatchFunction, DecodeResult, SchemaResult } from "./decoder";
+import type {
+	CatchFunction,
+	DecodeResult,
+	IssuesFor,
+	SchemaResult,
+} from "./decoder";
 import type { TypeKeys } from "./format";
 import type { Awaitable, Resolved } from "./helpers";
 import type {
@@ -38,11 +43,13 @@ export type ArrayEncodeResponse<
  *
  * `In` is the value the caller already has. `Out` is the encoded value.
  * `SchemaAsync` is whether schema getters return a Promise.
+ * `I` defaults to {@link IssuesFor}<In>, so an `Encoder<T>` annotation keeps
+ * the input's issue paths.
  */
 export interface Encoder<
 	In,
 	Out = In,
-	I extends CodecIssue = Issues,
+	I extends CodecIssue = IssuesFor<In>,
 	SchemaAsync extends boolean = false,
 > {
 	/**
