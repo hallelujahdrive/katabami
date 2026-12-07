@@ -9,6 +9,7 @@ import type {
 	CodecSchema,
 	CodecSchemaOverride,
 	DecodeResult,
+	DecoderInput,
 	Err,
 	FieldDecodeIssues,
 	FieldDecodeResponse,
@@ -25,6 +26,7 @@ import type {
 	MapDecodeResponse,
 	MergeIssues,
 	NullableDecodeResponse,
+	ObjectDecodeInput,
 	ObjectDecodeIssues,
 	ObjectDecodeResponse,
 	ObjectDecoders,
@@ -2206,50 +2208,80 @@ export function number(): IDecoder<
 	return numberDecoder;
 }
 
+const asDecoder = <D>(decoder: unknown): D => decoder as D;
+
+type DecoderOutputOf<D> =
+	D extends IDecoder<any, infer Out, any, any> ? Out : never;
+
+type DecoderWithOutput<
+	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+	Out,
+> = [DecoderOutputOf<D>] extends [Out] ? D : IDecoder<DecoderInput<D>, Out>;
+
+type ObjectContainerIssues =
+	| Issue<"object", "issue.invalidObject", undefined>
+	| Issue<
+			"object",
+			"issue.unexpectedType",
+			{ expected: "type.object"; received: TypeKeys }
+	  >;
+
+type ObjectDecoder<U extends Record<string, IDecoder<unknown>>> = IDecoder<
+	ObjectDecodeInput<U>,
+	ObjectDecodeResponse<U>,
+	ObjectDecodeIssues<U, ObjectContainerIssues>,
+	RecordSchemaHasPromise<U> extends true ? true : false
+>;
+
+type ObjectOutput<In extends Record<string, unknown>, Out> = {
+	[K in keyof In]: unknown;
+} & Record<Exclude<keyof Out, keyof In>, never>;
+
+type ObjectOutputFor<In, Out> = unknown extends In
+	? Record<string, unknown>
+	: [In] extends [Record<string, unknown>]
+		? ObjectOutput<In, Out>
+		: never;
+
+type ObjectShape<In extends Record<string, unknown>, Out> = {
+	[K in keyof In]-?: IDecoder<In[K], Out[K & keyof Out], CodecIssue, boolean>;
+};
+
 /**
- * Create a decoder for an object.
- *
- * @template T The type of the object.
- * @template {ObjectDecoders<T>} U The type of the decoders.
- * @param {U} decoders The decoders for the object properties.
- * @returns {IDecoder<ObjectDecodeResponse<U>, ObjectDecodeResponse<U>, ObjectDecodeIssues<U, Issue<"object", "issue.invalidObject", undefined> | Issue<"object", "issue.unexpectedType", { expected: "type.object"; received: TypeKeys }>>>} A decoder for the object.
+ * Create a decoder for an object. Each field decoder reads that field of the input.
+ * Pass `object<Input, Output>(decoders)` when those types are already declared.
+ * Each field decoder must accept that input field and produce that output field.
+ * `Input` may be `unknown` when the value is not yet checked. Field decoders
+ * are then checked by output only.
  */
 export function object<
 	T extends Record<string, unknown>,
 	U extends ObjectDecoders<T> = ObjectDecoders<T>,
+>(decoders: U): ObjectDecoder<U>;
+export function object<
+	const In,
+	const Out extends ObjectOutputFor<In, Out>,
+	const U extends Record<
+		string,
+		IDecoder<unknown, unknown, CodecIssue, boolean>
+	> = Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>,
 >(
-	decoders: U,
-): IDecoder<
-	ObjectDecodeResponse<U>,
-	ObjectDecodeResponse<U>,
-	ObjectDecodeIssues<
-		U,
-		| Issue<"object", "issue.invalidObject", undefined>
-		| Issue<
-				"object",
-				"issue.unexpectedType",
-				{ expected: "type.object"; received: TypeKeys }
-		  >
-	>,
-	RecordSchemaHasPromise<U> extends true ? true : false
-> {
-	return new Codec<
-		ObjectDecodeResponse<U>,
-		ObjectDecodeIssues<
-			U,
-			| Issue<"object", "issue.invalidObject", undefined>
-			| Issue<
-					"object",
-					"issue.unexpectedType",
-					{ expected: "type.object"; received: TypeKeys }
-			  >
-		>,
-		RecordSchemaHasPromise<U> extends true ? true : false
-	>(
-		decodeObjectFunc(decoders),
-		undefined,
-		objectSchemaDescriptor(decoders),
-		recordDecoderAsync(decoders),
+	decoders: unknown extends In
+		? { [K in keyof Out]: DecoderWithOutput<U[K & keyof U], Out[K]> }
+		: [In] extends [Record<string, unknown>]
+			? ObjectShape<In, Out>
+			: never,
+): IDecoder<In, Out>;
+export function object(
+	decoders: Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>,
+) {
+	return asDecoder(
+		new Codec(
+			decodeObjectFunc(decoders as never),
+			undefined,
+			objectSchemaDescriptor(decoders),
+			recordDecoderAsync(decoders),
+		),
 	);
 }
 

@@ -196,6 +196,12 @@ export type DecodeResult<T, I> = [T] extends [never]
 		: Result<T, I>;
 
 /**
+ * The input type of a decoder.
+ */
+export type DecoderInput<D> =
+	D extends Decoder<infer In, any, any, any> ? In : never;
+
+/**
  * Restores a {@link Result} from {@link SerializedResult}.
  * Pass `typeof decoder` or `typeof encoder` when the flattened list has lost
  * its source brand (e.g. after `JSON.parse`).
@@ -344,6 +350,22 @@ export type MapDecodeResponse<
  */
 export type NullableDecodeResponse<T> =
 	T extends Promise<unknown> ? Promise<null | Resolved<T>> : null | T;
+
+/**
+ * Object input. Keys whose decoder accepts `undefined` may be omitted.
+ */
+export type ObjectDecodeInput<T extends Record<string, Decoder<unknown>>> = {
+	[
+		K in keyof T as undefined extends DecoderInput<T[K]> ? never : K
+	]: DecoderInput<T[K]>;
+} & {
+	[K in keyof T as undefined extends DecoderInput<T[K]> ? K : never]?: Exclude<
+		DecoderInput<T[K]>,
+		undefined
+	>;
+} extends infer U
+	? { [K in keyof U]: U[K] }
+	: never;
 
 /**
  * The issues type of an object decoder.
