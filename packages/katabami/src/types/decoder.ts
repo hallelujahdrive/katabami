@@ -82,7 +82,7 @@ export type CodecWithIssues =
 export interface Decoder<
 	In,
 	Out = In,
-	I extends CodecIssue = Issues,
+	I extends CodecIssue = IssuesFor<Out>,
 	SchemaAsync extends boolean = false,
 > extends StandardSchemaV1<In, Resolved<Out>> {
 	/**
@@ -196,6 +196,12 @@ export type DecodeResult<T, I> = [T] extends [never]
 		: Result<T, I>;
 
 /**
+ * The input type of a decoder.
+ */
+export type DecoderInput<D> =
+	D extends Decoder<infer In, any, any, any> ? In : never;
+
+/**
  * Restores a {@link Result} from {@link SerializedResult}.
  * Pass `typeof decoder` or `typeof encoder` when the flattened list has lost
  * its source brand (e.g. after `JSON.parse`).
@@ -281,6 +287,17 @@ export type Infer<
 		: "";
 
 /**
+ * Issue tree for a `Decoder<T>` or `Encoder<T>` annotation.
+ *
+ * Decoder defaults its issue argument to `IssuesFor<Out>`. Encoder defaults
+ * its issue argument to `IssuesFor<In>`, because encoder issues follow the
+ * input. The tree stays a {@link Issues} tree, so any codec of `T` is still
+ * assignable, and object or array fields of `T` stay readable (`issues.x`,
+ * including through `lazy`).
+ */
+export type IssuesFor<T> = Issues & ValueIssuePaths<T>;
+
+/**
  * The issues type of a decoder.
  */
 export type IssuesFromDecoder<
@@ -333,6 +350,22 @@ export type MapDecodeResponse<
  */
 export type NullableDecodeResponse<T> =
 	T extends Promise<unknown> ? Promise<null | Resolved<T>> : null | T;
+
+/**
+ * Object input. Keys whose decoder accepts `undefined` may be omitted.
+ */
+export type ObjectDecodeInput<T extends Record<string, Decoder<unknown>>> = {
+	[
+		K in keyof T as undefined extends DecoderInput<T[K]> ? never : K
+	]: DecoderInput<T[K]>;
+} & {
+	[K in keyof T as undefined extends DecoderInput<T[K]> ? K : never]?: Exclude<
+		DecoderInput<T[K]>,
+		undefined
+	>;
+} extends infer U
+	? { [K in keyof U]: U[K] }
+	: never;
 
 /**
  * The issues type of an object decoder.
@@ -579,6 +612,7 @@ type _UnionDecoders<T extends unknown[]> = T extends [infer A, ...infer B]
 		? [Decoder<any, A, CodecIssue, boolean>, ..._UnionDecoders<B>]
 		: [Decoder<any, A, CodecIssue, boolean>]
 	: [];
+
 /**
  * A field decoder wrapping another decoder.
  */
@@ -609,7 +643,6 @@ type InferEncoded<T> =
 	T extends Promise<infer R>
 		? Promise<InferEncodedValue<R>>
 		: InferEncodedValue<T>;
-
 type InferEncodedValue<T> = T extends { ok: true; value: infer V } ? V : never;
 
 /**
@@ -750,3 +783,23 @@ type UnionHasPromise<T> = T extends [
 		? true
 		: UnionHasPromise<B>
 	: false;
+
+/**
+ * Keys of `T` as an issues tree.
+ * `unknown` drops out of {@link IssuesFor}'s intersection.
+ */
+type ValueIssuePaths<T> = [unknown] extends [T]
+	? unknown
+	: 0 extends 1 & T
+		? unknown
+		: ValueIssuePathsDefined<Exclude<T, null | undefined>>;
+
+type ValueIssuePathsDefined<T> = [T] extends [never]
+	? unknown
+	: [T] extends [bigint | boolean | null | number | string | symbol]
+		? unknown
+		: [T] extends [readonly (infer Item)[]]
+			? { readonly [key: number]: IssuesFor<Item> | undefined }
+			: [T] extends [object]
+				? { readonly [K in keyof T]?: IssuesFor<T[K]> }
+				: unknown;

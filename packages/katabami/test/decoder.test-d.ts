@@ -440,6 +440,12 @@ describe("Decoder", () => {
 				optionalStr: optional(string()),
 			});
 
+			expectTypeOf<
+				StandardSchemaV1.InferInput<typeof _decoder>
+			>().toEqualTypeOf<{
+				num: number;
+				optionalStr?: string;
+			}>();
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
 				Promise<{
 					num: number;
@@ -454,9 +460,107 @@ describe("Decoder", () => {
 				num: number(),
 			});
 
+			expectTypeOf<
+				StandardSchemaV1.InferInput<typeof _decoder>
+			>().toEqualTypeOf<{
+				nullableStr: null | string;
+				num: number;
+			}>();
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<{
 				nullableStr: null | string;
 				num: number;
+			}>();
+		});
+
+		test("input follows field decoders and output follows their results", () => {
+			const mapped = object({
+				foo: string().map((value) => value.length),
+			});
+			const chained: Decoder<{ foo: string }, { foo: number }> = object({
+				foo: string().andThen(() => succeed(1)),
+			});
+
+			expectTypeOf<StandardSchemaV1.InferInput<typeof mapped>>().toEqualTypeOf<{
+				foo: string;
+			}>();
+			expectTypeOf<Infer<typeof mapped>>().toEqualTypeOf<{
+				foo: number;
+			}>();
+			expectTypeOf<
+				StandardSchemaV1.InferInput<typeof chained>
+			>().toEqualTypeOf<{
+				foo: string;
+			}>();
+			expectTypeOf<Infer<typeof chained>>().toEqualTypeOf<{
+				foo: number;
+			}>();
+		});
+
+		test("follows a declared input and output", () => {
+			const decoded = object<{ foo: string }, { foo: number }>({
+				foo: string().map((value) => value.length),
+			});
+
+			expectTypeOf<
+				StandardSchemaV1.InferInput<typeof decoded>
+			>().toEqualTypeOf<{
+				foo: string;
+			}>();
+			expectTypeOf<Infer<typeof decoded>>().toEqualTypeOf<{
+				foo: number;
+			}>();
+
+			object<{ foo: string }, { foo: number }>({
+				// @ts-expect-error number decoder does not accept the string field
+				foo: number(),
+			});
+
+			object<{ foo: string }, { foo: number }>({
+				// @ts-expect-error string decoder outputs string, not number
+				foo: string(),
+			});
+		});
+
+		test("unknown input accepts any value and checks the output", () => {
+			const decoded = object<unknown, { foo: number }>({
+				foo: string().map((value) => value.length),
+			});
+
+			expectTypeOf<
+				StandardSchemaV1.InferInput<typeof decoded>
+			>().toEqualTypeOf<unknown>();
+			expectTypeOf<Infer<typeof decoded>>().toEqualTypeOf<{
+				foo: number;
+			}>();
+
+			object<unknown, { foo: number }>({
+				// @ts-expect-error string decoder outputs string, not number
+				foo: string(),
+			});
+			object<
+				string,
+				// @ts-expect-error string is not an object input
+				{ foo: number }
+			>({
+				foo: string().map((value) => value.length),
+			});
+		});
+
+		test("optional field may be omitted from the input", () => {
+			const _decoder = object({
+				num: number(),
+				optionalStr: optional(string()),
+			});
+
+			expectTypeOf<
+				StandardSchemaV1.InferInput<typeof _decoder>
+			>().toEqualTypeOf<{
+				num: number;
+				optionalStr?: string;
+			}>();
+			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<{
+				num: number;
+				optionalStr: string | undefined;
 			}>();
 		});
 	});

@@ -10,11 +10,7 @@ export type Formatter = (issue: Issue) => string;
 declare const labelSymbol: unique symbol;
 
 export type _Issues<T, I> = T &
-	([I] extends [never]
-		? Record<never, never>
-		: {
-				readonly [labelSymbol]?: I;
-			});
+	([I] extends [never] ? Record<never, never> : IssueLabel<I>);
 
 /**
  * Issues tree for a {@link CodecIssue}.
@@ -87,6 +83,10 @@ export interface Issue<
 	 * @returns {Vers} The variables of the issue.
 	 */
 	readonly vars: Vers;
+}
+
+export interface IssueLabel<I> {
+	readonly [labelSymbol]?: I;
 }
 
 /**

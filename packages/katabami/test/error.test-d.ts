@@ -84,12 +84,14 @@ type GetIssuesFromIssueTuple<T> = {
 	]: T[K] extends Issues ? GetIssuesObject<T[K]> : never;
 };
 
-type GetIssuesObject<I> = I extends infer U
-	? U extends UnionDecodeIssues<infer _, infer __>
-		? GetIssuesFromIssueTuple<U>
-		: U extends Record<string, Issues>
-			? { [k in keyof Omit<U, symbol>]: GetIssuesObject<U[k]> }
-			: U
+type GetIssuesObject<I> = I extends unknown
+	? [I] extends [undefined]
+		? undefined
+		: I extends UnionDecodeIssues<infer _, infer __>
+			? GetIssuesFromIssueTuple<I>
+			: [keyof Omit<I, symbol>] extends [never]
+				? Record<never, never>
+				: { [K in keyof Omit<I, symbol>]: GetIssuesObject<I[K]> }
 	: never;
 
 type GetVars<T extends Decoder<unknown>> =
@@ -549,9 +551,9 @@ describe("decode issues", () => {
 					received: TypeKeys;
 				}>();
 
-				expectTypeOf<GetIssues<DecodeResult<typeof _decoder>>>().toEqualTypeOf<
-					Record<never, never>
-				>();
+				expectTypeOf<
+					GetIssues<DecodeResult<typeof _decoder>>
+				>().toEqualTypeOf<{}>();
 			});
 		});
 	});

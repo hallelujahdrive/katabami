@@ -9,6 +9,7 @@ import type {
 	CodecSchema,
 	CodecSchemaOverride,
 	DecodeResult,
+	DecoderInput,
 	Err,
 	FieldDecodeIssues,
 	FieldDecodeResponse,
@@ -25,6 +26,7 @@ import type {
 	MapDecodeResponse,
 	MergeIssues,
 	NullableDecodeResponse,
+	ObjectDecodeInput,
 	ObjectDecodeIssues,
 	ObjectDecodeResponse,
 	ObjectDecoders,
@@ -485,11 +487,11 @@ export class Codec<
 		nextFunc: (value: Resolved<T>) => Awaitable<IDecoder<U, V, J>>,
 	): IDecoder<In, V, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync> {
 		return new Codec<V, MergeIssues<AsIssues<I>, AsIssues<J>>, SchemaAsync, In>(
-			andThenFunc.call(
+			(andThenFunc<T, V, I, J>).call(
 				this,
 				nextFunc as unknown as (
-					value: unknown,
-				) => Awaitable<IDecoder<unknown, V, CodecIssue>>,
+					value: Resolved<T>,
+				) => Awaitable<IDecoder<unknown, V, J>>,
 			) as DecodeFunction<V, MergeIssues<AsIssues<I>, AsIssues<J>>>,
 			undefined,
 			{
@@ -669,10 +671,7 @@ export class Codec<
 		_mapFunc: (value: Resolved<T>) => U,
 	): IDecoder<In, U, I, SchemaAsync> {
 		return new Codec<U, I, SchemaAsync, In>(
-			mapFunc.call(
-				this,
-				_mapFunc as (value: unknown) => unknown,
-			) as DecodeFunction<U, AsIssues<I>>,
+			(mapFunc<T, U, I>).call(this, _mapFunc) as DecodeFunction<U, AsIssues<I>>,
 			undefined,
 			{
 				input: this.schemaDescriptor.input,
@@ -725,11 +724,10 @@ function andThenFunc<
 			(res) => {
 				if (!res.ok) return res as Result<V, AsIssues<I> | AsIssues<J>>;
 
-				return andThenHelper.call(
-					this,
+				return andThenHelper<T, V, I, J>(
 					nextFunc(res.value as Resolved<T>),
 					value,
-				) as Awaitable<Result<V, AsIssues<I> | AsIssues<J>>>;
+				);
 			},
 		) as Awaitable<Result<V, AsIssues<I> | AsIssues<J>>>;
 	};
@@ -751,7 +749,6 @@ function andThenHelper<
 	I extends CodecIssue = IssuesOfType<TypeOf<T>>,
 	J extends CodecIssue = IssuesOfType<TypeOf<V>>,
 >(
-	this: Codec<T, I, boolean, unknown>,
 	nextDecoder: Awaitable<IDecoder<unknown, V, J>>,
 	value: unknown,
 ): Awaitable<Result<V, AsIssues<I> | AsIssues<J>>> {
@@ -991,7 +988,7 @@ const decodeArrayFunc =
 				issues: createIssues("array", "issue.unexpectedType", {
 					expected: "type.array",
 					received: typeOf(value),
-				}) as ArrayDecodeIssues<
+				}) as unknown as ArrayDecodeIssues<
 					U,
 					Issue<
 						"array",
@@ -1033,7 +1030,7 @@ const decodeArrayHelper = <T, U extends IDecoder<any, T, any, any>>(
 				"issue.invalidArrayElements",
 				undefined,
 				Object.fromEntries(issues.map(([i, result]) => [i, result.issues])),
-			) as ArrayDecodeIssues<
+			) as unknown as ArrayDecodeIssues<
 				U,
 				Issue<"array", string, { expected: string; received: string }>
 			>,
@@ -1080,7 +1077,7 @@ const decodeOneOrMoreFunc =
 				issues: createIssues("array", "issue.invalidArrayLength", {
 					expected: 1,
 					received: 0,
-				}) as ArrayDecodeIssues<
+				}) as unknown as ArrayDecodeIssues<
 					U,
 					Issue<
 						"array",
@@ -2211,50 +2208,80 @@ export function number(): IDecoder<
 	return numberDecoder;
 }
 
+const asDecoder = <D>(decoder: unknown): D => decoder as D;
+
+type DecoderOutputOf<D> =
+	D extends IDecoder<any, infer Out, any, any> ? Out : never;
+
+type DecoderWithOutput<
+	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+	Out,
+> = [DecoderOutputOf<D>] extends [Out] ? D : IDecoder<DecoderInput<D>, Out>;
+
+type ObjectContainerIssues =
+	| Issue<"object", "issue.invalidObject", undefined>
+	| Issue<
+			"object",
+			"issue.unexpectedType",
+			{ expected: "type.object"; received: TypeKeys }
+	  >;
+
+type ObjectDecoder<U extends Record<string, IDecoder<unknown>>> = IDecoder<
+	ObjectDecodeInput<U>,
+	ObjectDecodeResponse<U>,
+	ObjectDecodeIssues<U, ObjectContainerIssues>,
+	RecordSchemaHasPromise<U> extends true ? true : false
+>;
+
+type ObjectOutput<In extends Record<string, unknown>, Out> = {
+	[K in keyof In]: unknown;
+} & Record<Exclude<keyof Out, keyof In>, never>;
+
+type ObjectOutputFor<In, Out> = unknown extends In
+	? Record<string, unknown>
+	: [In] extends [Record<string, unknown>]
+		? ObjectOutput<In, Out>
+		: never;
+
+type ObjectShape<In extends Record<string, unknown>, Out> = {
+	[K in keyof In]-?: IDecoder<In[K], Out[K & keyof Out], CodecIssue, boolean>;
+};
+
 /**
- * Create a decoder for an object.
- *
- * @template T The type of the object.
- * @template {ObjectDecoders<T>} U The type of the decoders.
- * @param {U} decoders The decoders for the object properties.
- * @returns {IDecoder<ObjectDecodeResponse<U>, ObjectDecodeResponse<U>, ObjectDecodeIssues<U, Issue<"object", "issue.invalidObject", undefined> | Issue<"object", "issue.unexpectedType", { expected: "type.object"; received: TypeKeys }>>>} A decoder for the object.
+ * Create a decoder for an object. Each field decoder reads that field of the input.
+ * Pass `object<Input, Output>(decoders)` when those types are already declared.
+ * Each field decoder must accept that input field and produce that output field.
+ * `Input` may be `unknown` when the value is not yet checked. Field decoders
+ * are then checked by output only.
  */
 export function object<
 	T extends Record<string, unknown>,
 	U extends ObjectDecoders<T> = ObjectDecoders<T>,
+>(decoders: U): ObjectDecoder<U>;
+export function object<
+	const In,
+	const Out extends ObjectOutputFor<In, Out>,
+	const U extends Record<
+		string,
+		IDecoder<unknown, unknown, CodecIssue, boolean>
+	> = Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>,
 >(
-	decoders: U,
-): IDecoder<
-	ObjectDecodeResponse<U>,
-	ObjectDecodeResponse<U>,
-	ObjectDecodeIssues<
-		U,
-		| Issue<"object", "issue.invalidObject", undefined>
-		| Issue<
-				"object",
-				"issue.unexpectedType",
-				{ expected: "type.object"; received: TypeKeys }
-		  >
-	>,
-	RecordSchemaHasPromise<U> extends true ? true : false
-> {
-	return new Codec<
-		ObjectDecodeResponse<U>,
-		ObjectDecodeIssues<
-			U,
-			| Issue<"object", "issue.invalidObject", undefined>
-			| Issue<
-					"object",
-					"issue.unexpectedType",
-					{ expected: "type.object"; received: TypeKeys }
-			  >
-		>,
-		RecordSchemaHasPromise<U> extends true ? true : false
-	>(
-		decodeObjectFunc(decoders),
-		undefined,
-		objectSchemaDescriptor(decoders),
-		recordDecoderAsync(decoders),
+	decoders: unknown extends In
+		? { [K in keyof Out]: DecoderWithOutput<U[K & keyof U], Out[K]> }
+		: [In] extends [Record<string, unknown>]
+			? ObjectShape<In, Out>
+			: never,
+): IDecoder<In, Out>;
+export function object(
+	decoders: Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>,
+) {
+	return asDecoder(
+		new Codec(
+			decodeObjectFunc(decoders as never),
+			undefined,
+			objectSchemaDescriptor(decoders),
+			recordDecoderAsync(decoders),
+		),
 	);
 }
 
