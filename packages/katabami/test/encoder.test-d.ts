@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, test } from "vitest";
-import { type Infer, decoder, encoder } from "../src";
+import { type Encoder, type Infer, decoder, encoder } from "../src";
 
 describe("Encoder", () => {
 	test("string input and output are string", () => {
@@ -54,6 +54,12 @@ describe("Encoder", () => {
 			name: encoder.string(),
 			nickname: encoder.optional(encoder.string()),
 		});
+		const mapped = encoder.object({
+			foo: encoder.string().map((value) => value.length),
+		});
+		const chained: Encoder<{ foo: string }, { foo: number }> = encoder.object({
+			foo: encoder.string().andThen(() => encoder.succeed(1)),
+		});
 
 		expectTypeOf<Parameters<typeof user.encodeValue>[0]>().toEqualTypeOf<{
 			age: number;
@@ -65,6 +71,82 @@ describe("Encoder", () => {
 			name: string;
 			nickname: string | undefined;
 		}>();
+		expectTypeOf<Parameters<typeof mapped.encodeValue>[0]>().toEqualTypeOf<{
+			foo: string;
+		}>();
+		expectTypeOf<Infer<typeof mapped>>().toEqualTypeOf<{ foo: number }>();
+		expectTypeOf<Parameters<typeof chained.encodeValue>[0]>().toEqualTypeOf<{
+			foo: string;
+		}>();
+		expectTypeOf<Infer<typeof chained>>().toEqualTypeOf<{ foo: number }>();
+	});
+
+	test("array, tuple, and union keep each encoder input and output", () => {
+		const items = encoder.array(encoder.string().map((value) => value.length));
+		const pair = encoder.tuple(
+			encoder.string().map((value) => value.length),
+			encoder.boolean(),
+		);
+		const choice = encoder.union(
+			encoder.string().map((value) => value.length),
+			encoder.boolean(),
+		);
+		const head = encoder.oneOrMore(
+			encoder.string().map((value) => value.length),
+		);
+
+		expectTypeOf<Parameters<typeof items.encodeValue>[0]>().toEqualTypeOf<
+			string[]
+		>();
+		expectTypeOf<Infer<typeof items>>().toEqualTypeOf<number[]>();
+		expectTypeOf<Parameters<typeof pair.encodeValue>[0]>().toEqualTypeOf<
+			[string, boolean]
+		>();
+		expectTypeOf<Infer<typeof pair>>().toEqualTypeOf<[number, boolean]>();
+		expectTypeOf<Parameters<typeof choice.encodeValue>[0]>().toEqualTypeOf<
+			boolean | string
+		>();
+		expectTypeOf<Infer<typeof choice>>().toEqualTypeOf<boolean | number>();
+		expectTypeOf<Parameters<typeof head.encodeValue>[0]>().toEqualTypeOf<
+			[string, ...string[]]
+		>();
+		expectTypeOf<Infer<typeof head>>().toEqualTypeOf<[number, ...number[]]>();
+
+		const optionalLength = encoder.optional(
+			encoder.string().map((value) => value.length),
+		);
+		const nullableLength = encoder.nullable(
+			encoder.string().map((value) => value.length),
+		);
+		const lazyLength = encoder.lazy(() =>
+			encoder.string().map((value) => value.length),
+		);
+		const asyncObject = encoder.object({
+			foo: encoder.string().map((value) => Promise.resolve(value.length)),
+		});
+
+		expectTypeOf<
+			Parameters<typeof optionalLength.encodeValue>[0]
+		>().toEqualTypeOf<null | string | undefined>();
+		expectTypeOf<Infer<typeof optionalLength>>().toEqualTypeOf<
+			number | undefined
+		>();
+		expectTypeOf<
+			Parameters<typeof nullableLength.encodeValue>[0]
+		>().toEqualTypeOf<null | string>();
+		expectTypeOf<Infer<typeof nullableLength>>().toEqualTypeOf<null | number>();
+		expectTypeOf<
+			Parameters<typeof lazyLength.encodeValue>[0]
+		>().toEqualTypeOf<string>();
+		expectTypeOf<Infer<typeof lazyLength>>().toEqualTypeOf<number>();
+		expectTypeOf<
+			Parameters<typeof asyncObject.encodeValue>[0]
+		>().toEqualTypeOf<{
+			foo: string;
+		}>();
+		expectTypeOf<Infer<typeof asyncObject>>().toEqualTypeOf<
+			Promise<{ foo: number }>
+		>();
 	});
 
 	test("index and at use the input type when the inner encoder is omitted", () => {
@@ -202,6 +284,20 @@ describe("Encoder", () => {
 		expectTypeOf(lazyEncoded.getInputSchema()).toEqualTypeOf(
 			lazyDecoded.getInputSchema(),
 		);
+
+		const decodedObject = decoder.object({
+			foo: decoder.string().map((value) => value.length),
+		});
+		const encodedObject = encoder.from(decodedObject);
+
+		expectTypeOf<
+			Parameters<typeof encodedObject.encodeValue>[0]
+		>().toEqualTypeOf<{
+			foo: string;
+		}>();
+		expectTypeOf<Infer<typeof encodedObject>>().toEqualTypeOf<{
+			foo: number;
+		}>();
 	});
 
 	test("unknown input accepts any value and checks the output", () => {
