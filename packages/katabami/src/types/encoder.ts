@@ -390,6 +390,27 @@ export type RecordEncodeInput<
 > = Record<RecordKeyOf<EncoderInput<K>>, EncoderInput<V>>;
 
 /**
+ * Issues for a record encoder.
+ * Paths are the input keys, matching {@link IssuesFor} of the input record.
+ */
+export type RecordEncodeIssues<
+	K extends Encoder<unknown, Awaitable<PropertyKey>, CodecIssue, boolean>,
+	V extends Encoder<unknown, unknown, CodecIssue, boolean>,
+	I extends Issue = Issue,
+> =
+	V extends Encoder<unknown, unknown, infer ValueIssues, boolean>
+		? _Issues<
+				| {
+						readonly [
+							key in RecordKeyOf<EncoderInput<K>>
+						]: AsIssues<ValueIssues>;
+				  }
+				| undefined,
+				I
+			>
+		: never;
+
+/**
  * The response type of a record encoder.
  * Keys are the key encoder's output. A promised key output wraps the record.
  */
