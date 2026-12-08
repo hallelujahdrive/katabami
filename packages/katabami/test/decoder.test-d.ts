@@ -1,4 +1,4 @@
-import { describe, expectTypeOf, test } from "vitest";
+import { assertType, describe, expectTypeOf, test } from "vitest";
 import {
 	type Awaitable,
 	createIssues,
@@ -42,12 +42,14 @@ describe("Decoder", () => {
 			const _decoder = array<number>(number());
 
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<Array<number>>();
+			assertType<Decoder<Array<number>>>(_decoder);
 		});
 
 		test("complement", () => {
 			const _decoder = array(number());
 
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<Array<number>>();
+			assertType<Decoder<Array<number>>>(_decoder);
 		});
 
 		test("has promise", () => {
@@ -69,12 +71,14 @@ describe("Decoder", () => {
 				const _decoder = at<string>(["foo", "bar"], string());
 
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<string>();
+				assertType<Decoder<string>>(_decoder);
 			});
 
 			test("complement", () => {
 				const _decoder = at(["foo", "bar"], string());
 
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<string>();
+				assertType<Decoder<string>>(_decoder);
 			});
 
 			test("equivalent to nested field", () => {
@@ -115,6 +119,7 @@ describe("Decoder", () => {
 			const _decoder = boolean();
 
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<boolean>();
+			assertType<Decoder<boolean>>(_decoder);
 		});
 
 		test("promise", () => {
@@ -133,6 +138,7 @@ describe("Decoder", () => {
 			const _decoder = failed();
 
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<never>();
+			assertType<Decoder<never>>(_decoder);
 		});
 
 		test("promise", () => {
@@ -152,12 +158,14 @@ describe("Decoder", () => {
 				const _decoder = field<string>("foo", string());
 
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<string>();
+				assertType<Decoder<string>>(_decoder);
 			});
 
 			test("complement", () => {
 				const _decoder = field("foo", string());
 
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<string>();
+				assertType<Decoder<string>>(_decoder);
 			});
 		});
 
@@ -190,12 +198,14 @@ describe("Decoder", () => {
 				const _decoder = index<string>(0, string());
 
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<string>();
+				assertType<Decoder<string>>(_decoder);
 			});
 
 			test("complement", () => {
 				const _decoder = index(0, string());
 
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<string>();
+				assertType<Decoder<string>>(_decoder);
 			});
 		});
 
@@ -227,12 +237,14 @@ describe("Decoder", () => {
 			const _decoder = int();
 
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<number>();
+			assertType<Decoder<number>>(_decoder);
 		});
 
 		test("complement", () => {
 			const _decoder = int();
 
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<number>();
+			assertType<Decoder<number>>(_decoder);
 		});
 
 		test("promise", () => {
@@ -251,12 +263,14 @@ describe("Decoder", () => {
 			const _decoder = literal("foo");
 
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<"foo">();
+			assertType<Decoder<"foo">>(_decoder);
 		});
 
 		test("null", () => {
 			const _decoder = literal(null);
 
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<null>();
+			assertType<Decoder<null>>(_decoder);
 		});
 
 		test("promise", () => {
@@ -285,6 +299,7 @@ describe("Decoder", () => {
 				bar: number;
 				foo: number;
 			}>();
+			assertType<Decoder<{ bar: number; foo: number }>>(_decoder);
 		});
 
 		test("complement", () => {
@@ -298,6 +313,7 @@ describe("Decoder", () => {
 				bar: number;
 				foo: number;
 			}>();
+			assertType<Decoder<{ bar: number; foo: number }>>(_decoder);
 		});
 
 		test("has promise decoder", () => {
@@ -347,12 +363,14 @@ describe("Decoder", () => {
 				const _decoder = nullable<number>(number());
 
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<null | number>();
+				assertType<Decoder<null | number>>(_decoder);
 			});
 
 			test("complement", () => {
 				const _decoder = nullable(number());
 
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<null | number>();
+				assertType<Decoder<null | number>>(_decoder);
 			});
 		});
 
@@ -392,6 +410,7 @@ describe("Decoder", () => {
 			const _decoder = number();
 
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<number>();
+			assertType<Decoder<number>>(_decoder);
 		});
 
 		test("promise", () => {
@@ -428,6 +447,12 @@ describe("Decoder", () => {
 				num: number;
 				optionalStr: string | undefined;
 			}>();
+			assertType<
+				Decoder<
+					{ num: number; optionalStr?: string },
+					{ num: number; optionalStr: string | undefined }
+				>
+			>(_decoder);
 		});
 
 		test("has promise", () => {
@@ -572,6 +597,7 @@ describe("Decoder", () => {
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
 				[number, ...number[]]
 			>();
+			assertType<Decoder<[number, ...number[]]>>(_decoder);
 		});
 
 		test("complement", () => {
@@ -580,6 +606,7 @@ describe("Decoder", () => {
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
 				[number, ...number[]]
 			>();
+			assertType<Decoder<[number, ...number[]]>>(_decoder);
 		});
 
 		test("has promise", () => {
@@ -606,6 +633,7 @@ describe("Decoder", () => {
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
 					number | undefined
 				>();
+				assertType<Decoder<number | undefined>>(_decoder);
 			});
 
 			test("complement", () => {
@@ -617,6 +645,7 @@ describe("Decoder", () => {
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
 					number | undefined
 				>();
+				assertType<Decoder<number | undefined>>(_decoder);
 			});
 		});
 
@@ -737,6 +766,7 @@ describe("Decoder", () => {
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
 				Record<string, number>
 			>();
+			assertType<Decoder<Record<string, number>>>(_decoder);
 		});
 
 		test("complement", () => {
@@ -745,6 +775,7 @@ describe("Decoder", () => {
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
 				Record<string, number>
 			>();
+			assertType<Decoder<Record<string, number>>>(_decoder);
 		});
 
 		test("literal keys", () => {
@@ -756,6 +787,7 @@ describe("Decoder", () => {
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
 				Record<"a" | "b", number>
 			>();
+			assertType<Decoder<Record<"a" | "b", number>>>(_decoder);
 		});
 
 		test("key input and output can differ", () => {
@@ -821,6 +853,7 @@ describe("Decoder", () => {
 			const _decoder = string();
 
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<string>();
+			assertType<Decoder<string>>(_decoder);
 		});
 
 		test("promise", () => {
@@ -839,12 +872,15 @@ describe("Decoder", () => {
 			const _decoder = tuple<["foo", "bar"]>(literal("foo"), literal("bar"));
 
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<["foo", "bar"]>();
+
+			assertType<Decoder<["foo", "bar"]>>(_decoder);
 		});
 
 		test("complement", () => {
 			const _decoder = tuple(literal("foo"), literal("bar"));
 
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<["foo", "bar"]>();
+			assertType<Decoder<["foo", "bar"]>>(_decoder);
 		});
 
 		test("has promise", () => {
@@ -868,12 +904,14 @@ describe("Decoder", () => {
 			const _decoder = union(literal("foo"), literal("bar"));
 
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<"bar" | "foo">();
+			assertType<Decoder<"bar" | "foo">>(_decoder);
 		});
 
 		test("complement", () => {
 			const _decoder = union(literal("bar"), literal("foo"));
 
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<"bar" | "foo">();
+			assertType<Decoder<"bar" | "foo">>(_decoder);
 		});
 
 		test("has promise", () => {

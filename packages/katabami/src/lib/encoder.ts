@@ -24,6 +24,7 @@ import type {
 	OptionalEncodeResponse,
 	PathValue,
 	RecordEncodeInput,
+	RecordEncodeIssues,
 	RecordEncodeResponse,
 	SchemaAsyncOfEncoder,
 	TupleEncodeInput,
@@ -749,7 +750,17 @@ export function record<
 ): Encoder<
 	RecordEncodeInput<K, V>,
 	RecordEncodeResponse<K, V>,
-	IssueArgOf<ReturnType<typeof decodeRecord>>,
+	RecordEncodeIssues<
+		K,
+		V,
+		| Issue<"record", "issue.invalidRecord", undefined>
+		| Issue<"record", "issue.invalidRecordKey", { key: string }>
+		| Issue<
+				"record",
+				"issue.unexpectedType",
+				{ expected: "type.object"; received: TypeKeys }
+		  >
+	>,
 	[SchemaAsyncOfEncoder<K>, SchemaAsyncOfEncoder<V>] extends [false, false]
 		? false
 		: true

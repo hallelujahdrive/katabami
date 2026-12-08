@@ -1,4 +1,4 @@
-import { describe, expectTypeOf, test } from "vitest";
+import { assertType, describe, expectTypeOf, test } from "vitest";
 import { type Encoder, type Infer, decoder, encoder } from "../src";
 
 describe("Encoder", () => {
@@ -9,6 +9,57 @@ describe("Encoder", () => {
 		expectTypeOf<
 			Parameters<typeof encoded.encodeValue>[0]
 		>().toEqualTypeOf<string>();
+		assertType<Encoder<string>>(encoded);
+	});
+
+	test("is assignable to Encoder", () => {
+		assertType<Encoder<number[]>>(encoder.array(encoder.number()));
+		assertType<Encoder<unknown, string>>(
+			encoder.at(["foo", "bar"], encoder.string()),
+		);
+		assertType<Encoder<boolean>>(encoder.boolean());
+		assertType<Encoder<unknown, never>>(encoder.failed());
+		assertType<Encoder<unknown, string>>(
+			encoder.field("foo", encoder.string()),
+		);
+		assertType<Encoder<unknown, string>>(encoder.index(0, encoder.string()));
+		assertType<Encoder<number>>(encoder.int());
+		assertType<Encoder<"foo">>(encoder.literal("foo"));
+		assertType<Encoder<null>>(encoder.literal(null));
+		assertType<Encoder<null | number>>(encoder.nullable(encoder.number()));
+		assertType<Encoder<number>>(encoder.number());
+		assertType<
+			Encoder<
+				{ num: number; optionalStr?: null | string },
+				{ num: number; optionalStr: string | undefined }
+			>
+		>(
+			encoder.object({
+				num: encoder.number(),
+				optionalStr: encoder.optional(encoder.string()),
+			}),
+		);
+		assertType<Encoder<[number, ...number[]]>>(
+			encoder.oneOrMore(encoder.number()),
+		);
+		assertType<Encoder<null | number | undefined, number | undefined>>(
+			encoder.optional(encoder.number()),
+		);
+		assertType<Encoder<Record<string, number>>>(
+			encoder.record(encoder.string(), encoder.number()),
+		);
+		assertType<Encoder<Record<"a" | "b", number>>>(
+			encoder.record(
+				encoder.union(encoder.literal("a"), encoder.literal("b")),
+				encoder.number(),
+			),
+		);
+		assertType<Encoder<["foo", "bar"]>>(
+			encoder.tuple(encoder.literal("foo"), encoder.literal("bar")),
+		);
+		assertType<Encoder<"bar" | "foo">>(
+			encoder.union(encoder.literal("foo"), encoder.literal("bar")),
+		);
 	});
 
 	test("object follows a declared input and output", () => {
@@ -79,6 +130,18 @@ describe("Encoder", () => {
 			foo: string;
 		}>();
 		expectTypeOf<Infer<typeof chained>>().toEqualTypeOf<{ foo: number }>();
+		assertType<
+			Encoder<
+				{ age: number; name: string; nickname?: null | string },
+				{
+					age: number;
+					name: string;
+					nickname: string | undefined;
+				}
+			>
+		>(user);
+		assertType<Encoder<{ foo: string }, { foo: number }>>(mapped);
+		assertType<Encoder<{ foo: string }, { foo: number }>>(chained);
 	});
 
 	test("array, tuple, and union keep each encoder input and output", () => {
@@ -111,6 +174,10 @@ describe("Encoder", () => {
 			[string, ...string[]]
 		>();
 		expectTypeOf<Infer<typeof head>>().toEqualTypeOf<[number, ...number[]]>();
+		assertType<Encoder<string[], number[]>>(items);
+		assertType<Encoder<[string, boolean], [number, boolean]>>(pair);
+		assertType<Encoder<boolean | string, boolean | number>>(choice);
+		assertType<Encoder<[string, ...string[]], [number, ...number[]]>>(head);
 
 		const optionalLength = encoder.optional(
 			encoder.string().map((value) => value.length),
@@ -147,6 +214,12 @@ describe("Encoder", () => {
 		expectTypeOf<Infer<typeof asyncObject>>().toEqualTypeOf<
 			Promise<{ foo: number }>
 		>();
+		assertType<Encoder<null | string | undefined, number | undefined>>(
+			optionalLength,
+		);
+		assertType<Encoder<null | string, null | number>>(nullableLength);
+		assertType<Encoder<string, number>>(lazyLength);
+		assertType<Encoder<{ foo: string }, Promise<{ foo: number }>>>(asyncObject);
 	});
 
 	test("optional follows a declared input and output", () => {
@@ -219,6 +292,9 @@ describe("Encoder", () => {
 		expectTypeOf<Parameters<typeof first.encodeValue>[0]>().toEqualTypeOf<
 			[string, number]
 		>();
+		assertType<Encoder<[string, number], string>>(first);
+		assertType<Encoder<{ name: string }, string>>(name);
+		assertType<Encoder<{ person: { name: string } }, string>>(nested);
 	});
 
 	test("field, index, and at follow a declared input and output", () => {
@@ -251,6 +327,12 @@ describe("Encoder", () => {
 		expectTypeOf<Infer<typeof second>>().toEqualTypeOf<number>();
 		expectTypeOf<Infer<typeof nested>>().toEqualTypeOf<string>();
 		expectTypeOf<Infer<typeof nestedName>>().toEqualTypeOf<string>();
+		assertType<Encoder<{ age: number; name: string }, string>>(age);
+		assertType<Encoder<{ name: string }, string>>(name);
+		assertType<Encoder<[string, number], string>>(first);
+		assertType<Encoder<[string, number], number>>(second);
+		assertType<Encoder<{ person: { name: string } }, string>>(nested);
+		assertType<Encoder<{ person: { name: string } }, string>>(nestedName);
 
 		// @ts-expect-error number encoder does not accept the string field
 		encoder.field<{ name: string }, string>("name", encoder.int());
@@ -287,6 +369,7 @@ describe("Encoder", () => {
 			Parameters<typeof encoded.encodeValue>[0]
 		>().toEqualTypeOf<string>();
 		expectTypeOf<Infer<typeof encoded>>().toEqualTypeOf<number>();
+		assertType<Encoder<string, number>>(encoded);
 	});
 
 	test("async andThen keeps the next encoder output", () => {
@@ -309,6 +392,7 @@ describe("Encoder", () => {
 		expectTypeOf<
 			Parameters<typeof length.encodeValue>[0]
 		>().toEqualTypeOf<string>();
+		assertType<Encoder<string, number>>(length);
 	});
 
 	test("from uses the decoder input and output", () => {
@@ -354,6 +438,9 @@ describe("Encoder", () => {
 		expectTypeOf<Infer<typeof encodedObject>>().toEqualTypeOf<{
 			foo: number;
 		}>();
+		assertType<Encoder<string>>(encoded);
+		assertType<Encoder<string, number>>(mapped);
+		assertType<Encoder<{ foo: string }, { foo: number }>>(encodedObject);
 	});
 
 	test("unknown input accepts any value and checks the output", () => {
@@ -382,6 +469,11 @@ describe("Encoder", () => {
 		expectTypeOf<Infer<typeof first>>().toEqualTypeOf<string>();
 		expectTypeOf<Infer<typeof nested>>().toEqualTypeOf<string>();
 		expectTypeOf<Infer<typeof curried>>().toEqualTypeOf<string>();
+		assertType<Encoder<unknown, { name: string }>>(user);
+		assertType<Encoder<unknown, string>>(name);
+		assertType<Encoder<unknown, string>>(first);
+		assertType<Encoder<unknown, string>>(nested);
+		assertType<Encoder<unknown, string>>(curried);
 
 		encoder.object<unknown, { name: string }>({
 			// @ts-expect-error int encoder outputs number, not string
@@ -424,6 +516,9 @@ describe("Encoder", () => {
 		expectTypeOf<Infer<typeof encoded>>().toEqualTypeOf<
 			Record<number, number>
 		>();
+		assertType<Encoder<Record<string, number>, Record<number, number>>>(
+			encoded,
+		);
 		expectTypeOf<Parameters<typeof asyncKey.encodeValue>[0]>().toEqualTypeOf<
 			Record<string, number>
 		>();

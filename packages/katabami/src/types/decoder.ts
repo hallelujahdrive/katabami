@@ -787,6 +787,9 @@ type UnionHasPromise<T> = T extends [
 /**
  * Keys of `T` as an issues tree.
  * `unknown` drops out of {@link IssuesFor}'s intersection.
+ * A finite tuple keeps literal indexes (`issues[0]`, `issues[1]`). An open
+ * array keeps a numeric index. Tuple issues are a labeled object of those
+ * indexes, which an index signature does not accept.
  */
 type ValueIssuePaths<T> = [unknown] extends [T]
 	? unknown
@@ -798,8 +801,12 @@ type ValueIssuePathsDefined<T> = [T] extends [never]
 	? unknown
 	: [T] extends [bigint | boolean | null | number | string | symbol]
 		? unknown
-		: [T] extends [readonly (infer Item)[]]
-			? { readonly [key: number]: IssuesFor<Item> | undefined }
+		: [T] extends [readonly unknown[]]
+			? number extends T["length"]
+				? { readonly [key: number]: IssuesFor<T[number]> | undefined }
+				: {
+						readonly [K in Exclude<keyof T, keyof unknown[]>]?: IssuesFor<T[K]>;
+					}
 			: [T] extends [object]
 				? { readonly [K in keyof T]?: IssuesFor<T[K]> }
 				: unknown;
