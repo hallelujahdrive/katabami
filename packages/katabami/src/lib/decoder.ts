@@ -2247,6 +2247,17 @@ type ObjectShape<In extends Record<string, unknown>, Out> = {
 	[K in keyof In]-?: IDecoder<In[K], Out[K & keyof Out], CodecIssue, boolean>;
 };
 
+type OptionalDefined<In> = Exclude<In, null | undefined>;
+
+type OptionalIssues<D> = D extends IDecoder<any, any, infer I, any> ? I : never;
+
+type OptionalWithOutput<
+	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+	Out,
+> = [DecoderOutputOf<D>] extends [Out]
+	? D
+	: IDecoder<DecoderInput<D>, Out, CodecIssue, boolean>;
+
 /**
  * Create a decoder for an object. Each field decoder reads that field of the input.
  * Pass `object<Input, Output>(decoders)` when those types are already declared.
@@ -2345,11 +2356,25 @@ export function oneOrMore<
 /**
  * Create a decoder that makes a decoder optional.
  *
- * @template T The type of the value.
- * @template {IssuesOfType<TypeOf<T>>} I The type of the issues.
- * @param {IDecoder<any, T, I, SchemaAsync>} decoder The decoder to make optional.
- * @returns {IDecoder<OptionalDecodeResponse<T>, OptionalDecodeResponse<T>, I>} A decoder that accepts either the original value or undefined.
+ * The input is the inner decoder's input or `undefined`. The output is the
+ * inner decoder's output or `undefined`.
+ * Pass `optional<Input, Output>(decoder)` when those types are already declared.
+ * `Input` and `Output` are the inner types; this decoder adds `undefined`.
+ * `null` in `Input` is accepted here and is not passed to the inner decoder.
+ * `Input` may be `unknown` when the value is not yet checked. The inner decoder
+ * is then checked by output only.
+ * One type argument still names the inner output: `optional<number>(number())`.
  */
+export function optional<
+	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	decoder: D,
+): IDecoder<
+	DecoderInput<D> | undefined,
+	OptionalDecodeResponse<DecoderOutputOf<D>>,
+	OptionalIssues<D>,
+	SchemaAsyncOf<D>
+>;
 export function optional<
 	T,
 	I extends CodecIssue = Issues,
@@ -2361,22 +2386,35 @@ export function optional<
 	OptionalDecodeResponse<T>,
 	I,
 	SchemaAsync
-> {
-	return new Codec<OptionalDecodeResponse<T>, I, SchemaAsync>(
-		(value) => {
-			if (value == null)
-				return { ok: true, value: undefined } as Result<
-					OptionalDecodeResponse<T>,
-					AsIssues<I>
-				>;
+>;
+export function optional<
+	const In,
+	const Out,
+	D extends IDecoder<unknown, unknown, CodecIssue, boolean> = IDecoder<
+		unknown,
+		unknown,
+		CodecIssue,
+		boolean
+	>,
+>(
+	decoder: unknown extends In
+		? OptionalWithOutput<D, Out>
+		: IDecoder<OptionalDefined<In>, Out, CodecIssue, boolean>,
+): IDecoder<In | undefined, OptionalDecodeResponse<Out>>;
+export function optional(
+	decoder: IDecoder<unknown, unknown, CodecIssue, boolean>,
+) {
+	return asDecoder(
+		new Codec(
+			(value) => {
+				if (value == null) return { ok: true, value: undefined };
 
-			return decoder.decodeValue(value) as Awaitable<
-				Result<OptionalDecodeResponse<T>, AsIssues<I>>
-			>;
-		},
-		undefined,
-		optionalSchemaDescriptor(decoder),
-		isDecoderAsync(decoder),
+				return decoder.decodeValue(value);
+			},
+			undefined,
+			optionalSchemaDescriptor(decoder),
+			isDecoderAsync(decoder),
+		),
 	);
 }
 
