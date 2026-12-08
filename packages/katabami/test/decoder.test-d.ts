@@ -600,6 +600,9 @@ describe("Decoder", () => {
 			test("fixed", () => {
 				const _decoder = optional<number>(number());
 
+				expectTypeOf<
+					StandardSchemaV1.InferInput<typeof _decoder>
+				>().toEqualTypeOf<number | undefined>();
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
 					number | undefined
 				>();
@@ -608,6 +611,9 @@ describe("Decoder", () => {
 			test("complement", () => {
 				const _decoder = optional(number());
 
+				expectTypeOf<
+					StandardSchemaV1.InferInput<typeof _decoder>
+				>().toEqualTypeOf<number | undefined>();
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
 					number | undefined
 				>();
@@ -624,6 +630,9 @@ describe("Decoder", () => {
 					}),
 				);
 
+				expectTypeOf<
+					StandardSchemaV1.InferInput<typeof _decoder>
+				>().toEqualTypeOf<Promise<number | undefined>>();
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
 					Promise<number | undefined>
 				>();
@@ -638,10 +647,86 @@ describe("Decoder", () => {
 					}),
 				);
 
+				expectTypeOf<
+					StandardSchemaV1.InferInput<typeof _decoder>
+				>().toEqualTypeOf<number | undefined>();
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
 					Promise<number | undefined>
 				>();
 			});
+		});
+
+		test("input follows the inner decoder and output follows its result", () => {
+			const mapped = optional(string().map((value) => value.length));
+			const chained = optional(string().andThen(() => succeed(1)));
+
+			expectTypeOf<StandardSchemaV1.InferInput<typeof mapped>>().toEqualTypeOf<
+				string | undefined
+			>();
+			expectTypeOf<Infer<typeof mapped>>().toEqualTypeOf<number | undefined>();
+			expectTypeOf<StandardSchemaV1.InferInput<typeof chained>>().toEqualTypeOf<
+				string | undefined
+			>();
+			expectTypeOf<Infer<typeof chained>>().toEqualTypeOf<number | undefined>();
+		});
+
+		test("follows a declared input and output", () => {
+			const decoded = optional<string, number>(
+				string().map((value) => value.length),
+			);
+			const withNull = optional<null | string, number>(
+				string().map((value) => value.length),
+			);
+
+			expectTypeOf<StandardSchemaV1.InferInput<typeof decoded>>().toEqualTypeOf<
+				string | undefined
+			>();
+			expectTypeOf<Infer<typeof decoded>>().toEqualTypeOf<number | undefined>();
+			expectTypeOf<
+				StandardSchemaV1.InferInput<typeof withNull>
+			>().toEqualTypeOf<null | string | undefined>();
+			expectTypeOf<Infer<typeof withNull>>().toEqualTypeOf<
+				number | undefined
+			>();
+
+			optional<string, number>(
+				// @ts-expect-error number decoder does not accept the string input
+				number(),
+			);
+
+			optional<string, number>(
+				// @ts-expect-error string decoder outputs string, not number
+				string(),
+			);
+		});
+
+		test("unknown input accepts any value and checks the output", () => {
+			const decoded = optional<unknown, number>(
+				string().map((value) => value.length),
+			);
+
+			expectTypeOf<
+				StandardSchemaV1.InferInput<typeof decoded>
+			>().toEqualTypeOf<unknown>();
+			expectTypeOf<Infer<typeof decoded>>().toEqualTypeOf<number | undefined>();
+
+			optional<unknown, number>(
+				// @ts-expect-error string decoder outputs string, not number
+				string(),
+			);
+		});
+
+		test("async output stays a promise of the value or undefined", () => {
+			const decoded = optional<string, Promise<number>>(
+				string().map((value) => Promise.resolve(value.length)),
+			);
+
+			expectTypeOf<StandardSchemaV1.InferInput<typeof decoded>>().toEqualTypeOf<
+				string | undefined
+			>();
+			expectTypeOf<Infer<typeof decoded>>().toEqualTypeOf<
+				Promise<number | undefined>
+			>();
 		});
 	});
 

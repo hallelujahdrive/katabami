@@ -352,6 +352,7 @@ const buildAt = (
 	return asEncoder(decodeAt(keys, encoder as never));
 };
 
+type OptionalEncoderDefined<In> = Exclude<In, null | undefined>;
 /**
  * Encodes a nested field.
  * Call `at<Input>()(keys)` to keep the input type.
@@ -404,7 +405,6 @@ export function at(
 
 	return buildAt(keys, encoder);
 }
-
 /**
  * An encoder for booleans.
  */
@@ -430,7 +430,6 @@ export function failed<
 		message === undefined ? decodeFailed() : decodeFailed(message),
 	);
 }
-
 /**
  * Encodes one field of an object.
  * Call `field<Input>()(key)` to keep the input type.
@@ -500,7 +499,6 @@ export function from<D extends Decoder<unknown, unknown, CodecIssue, boolean>>(
 > {
 	return asEncoder(decoder);
 }
-
 /**
  * Encodes one index of an array.
  * Call `index<Input>()(index)` to keep the input type.
@@ -570,7 +568,6 @@ export function int(): Encoder<
 > {
 	return asEncoder(decodeInt());
 }
-
 export function lazy<In, Out, I extends CodecIssue = Issues>(
 	lazyFunc: () => Encoder<In, Out, I>,
 ): Encoder<In, Out, I, SchemaAsyncOfEncoder<Encoder<In, Out, I>>>;
@@ -642,7 +639,6 @@ export function number(): Encoder<
 > {
 	return asEncoder(decodeNumber());
 }
-
 /**
  * Encodes an object. Each field encoder reads that field of the input.
  * Pass `object<Input, Output>(encoders)` when those types are already declared.
@@ -705,6 +701,11 @@ export function oneOrMore<
 
 /**
  * Encodes the inner value, or `undefined` when the input is null or undefined.
+ * Pass `optional<Input, Output>(encoder)` when those types are already declared.
+ * `Input` and `Output` are the inner types. This encoder adds `null` and
+ * `undefined` to the input, and `undefined` to the output.
+ * `Input` may be `unknown` when the value is not yet checked. The inner encoder
+ * is then checked by output only.
  */
 export function optional<
 	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
@@ -715,7 +716,24 @@ export function optional<
 	OptionalEncodeResponse<EncoderOutput<E>>,
 	E extends Encoder<unknown, unknown, infer I, boolean> ? I : never,
 	SchemaAsyncOfEncoder<E>
-> {
+>;
+export function optional<
+	const In,
+	const Out,
+	E extends Encoder<unknown, unknown, CodecIssue, boolean> = Encoder<
+		unknown,
+		unknown,
+		CodecIssue,
+		boolean
+	>,
+>(
+	encoder: unknown extends In
+		? EncoderWithOutput<E, Out>
+		: Encoder<OptionalEncoderDefined<In>, Out, CodecIssue, boolean>,
+): Encoder<In | null | undefined, OptionalEncodeResponse<Out>>;
+export function optional(
+	encoder: Encoder<unknown, unknown, CodecIssue, boolean>,
+) {
 	return asEncoder(decodeOptional(encoder as never));
 }
 

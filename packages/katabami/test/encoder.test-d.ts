@@ -149,6 +149,62 @@ describe("Encoder", () => {
 		>();
 	});
 
+	test("optional follows a declared input and output", () => {
+		const encoded = encoder.optional<string, number>(
+			encoder.string().map((value) => value.length),
+		);
+		const withNull = encoder.optional<null | string, number>(
+			encoder.string().map((value) => value.length),
+		);
+
+		expectTypeOf<Parameters<typeof encoded.encodeValue>[0]>().toEqualTypeOf<
+			null | string | undefined
+		>();
+		expectTypeOf<Infer<typeof encoded>>().toEqualTypeOf<number | undefined>();
+		expectTypeOf<Parameters<typeof withNull.encodeValue>[0]>().toEqualTypeOf<
+			null | string | undefined
+		>();
+		expectTypeOf<Infer<typeof withNull>>().toEqualTypeOf<number | undefined>();
+
+		encoder.optional<string, number>(
+			// @ts-expect-error number encoder does not accept the string input
+			encoder.number(),
+		);
+		encoder.optional<string, number>(
+			// @ts-expect-error string encoder outputs string, not number
+			encoder.string(),
+		);
+	});
+
+	test("optional unknown input accepts any value and checks the output", () => {
+		const encoded = encoder.optional<unknown, number>(
+			encoder.string().map((value) => value.length),
+		);
+
+		expectTypeOf<
+			Parameters<typeof encoded.encodeValue>[0]
+		>().toEqualTypeOf<unknown>();
+		expectTypeOf<Infer<typeof encoded>>().toEqualTypeOf<number | undefined>();
+
+		encoder.optional<unknown, number>(
+			// @ts-expect-error string encoder outputs string, not number
+			encoder.string(),
+		);
+	});
+
+	test("optional async output stays a promise of the value or undefined", () => {
+		const encoded = encoder.optional<string, Promise<number>>(
+			encoder.string().map((value) => Promise.resolve(value.length)),
+		);
+
+		expectTypeOf<Parameters<typeof encoded.encodeValue>[0]>().toEqualTypeOf<
+			null | string | undefined
+		>();
+		expectTypeOf<Infer<typeof encoded>>().toEqualTypeOf<
+			Promise<number | undefined>
+		>();
+	});
+
 	test("index and at use the input type when the inner encoder is omitted", () => {
 		const first = encoder.index<[string, number]>()(0);
 		const name = encoder.field<{ name: string }>()("name");
