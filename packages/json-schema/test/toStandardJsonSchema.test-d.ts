@@ -26,4 +26,26 @@ describe("toStandardJsonSchema types", () => {
 			StandardJSONSchemaV1.InferOutput<typeof schema>
 		>().toEqualTypeOf<number>();
 	});
+
+	test("infers encoder input and resolved output", () => {
+		const schema = toStandardJsonSchema(k.encoder.string());
+		const mapped = toStandardJsonSchema(
+			k.encoder.string().map((value) => value.length),
+		);
+		const asyncMapped = toStandardJsonSchema(
+			k.encoder.string().map(async (value) => value.length),
+		);
+
+		expectTypeOf(schema).toExtend<StandardJSONSchemaV1<string>>();
+		expectTypeOf(schema).toExtend<SpecStandardJSONSchemaV1<string>>();
+		expectTypeOf<
+			StandardJSONSchemaV1.InferInput<typeof mapped>
+		>().toEqualTypeOf<string>();
+		expectTypeOf<
+			StandardJSONSchemaV1.InferOutput<typeof mapped>
+		>().toEqualTypeOf<number>();
+		expectTypeOf<
+			StandardJSONSchemaV1.InferOutput<typeof asyncMapped>
+		>().toEqualTypeOf<number>();
+	});
 });

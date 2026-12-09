@@ -530,8 +530,9 @@ type Output = k.StandardSchemaV1.InferOutput<typeof length>;
 
 ## JSON Schema
 
-`@katabami/json-schema` converts a decoder (or `getInputSchema()` output) to JSON
-Schema. Targets: `draft-2020-12` (default), `draft-07`, `openapi-3.0`.
+`@katabami/json-schema` converts a decoder, an encoder, or `getInputSchema()`
+output to JSON Schema. Targets: `draft-2020-12` (default), `draft-07`,
+`openapi-3.0`.
 `toStandardJsonSchema` implements
 [Standard JSON Schema](https://standardschema.dev/json-schema).
 

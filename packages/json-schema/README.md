@@ -1,11 +1,11 @@
 # @katabami/json-schema
 
 JSON Schema generation for [Katabami](https://github.com/hallelujahdrive/katabami)
-decoders. Also implements
+decoders and encoders. Also implements
 [Standard JSON Schema](https://standardschema.dev/json-schema).
 
-Converts a decoder (or `getInputSchema()` output) to JSON Schema. Targets:
-`draft-2020-12` (default), `draft-07`, `openapi-3.0`.
+Converts a decoder, an encoder, or `getInputSchema()` output to JSON Schema.
+Targets: `draft-2020-12` (default), `draft-07`, `openapi-3.0`.
 
 ## Install
 

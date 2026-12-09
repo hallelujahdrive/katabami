@@ -1,4 +1,4 @@
-import type { CodecSchema, Decoder, Issue, Issues } from "katabami";
+import type { CodecSchema, Decoder, Encoder, Issue, Issues } from "katabami";
 import { convertSchema } from "./convert";
 import {
 	type JsonSchema,
@@ -10,28 +10,35 @@ import type { StandardJSONSchemaV1 } from "./types/standardJsonSchema";
 
 type AnyDecoder = Decoder<unknown, unknown, Issue | Issues, boolean>;
 
+/**
+ * Every encoder. `any` matches concrete input and output type parameters.
+ */
+type AnyEncoder = Encoder<any, any, any, any>;
+
 const isCodecSchema = (value: unknown): value is CodecSchema =>
 	typeof value === "object" &&
 	value !== null &&
 	"kind" in value &&
 	typeof (value as { kind: unknown }).kind === "string";
 
-const isDecoder = (value: unknown): value is AnyDecoder =>
+const isSchemaCodec = (value: unknown): value is AnyDecoder | AnyEncoder =>
 	typeof value === "object" &&
 	value !== null &&
 	"getInputSchema" in value &&
-	typeof (value as { getInputSchema: unknown }).getInputSchema === "function";
+	typeof (value as { getInputSchema: unknown }).getInputSchema === "function" &&
+	"getOutputSchema" in value &&
+	typeof (value as { getOutputSchema: unknown }).getOutputSchema === "function";
 
 const resolveSchema = (
-	input: AnyDecoder | CodecSchema,
+	input: AnyDecoder | AnyEncoder | CodecSchema,
 	io: "input" | "output",
 ): CodecSchema => {
-	if (isCodecSchema(input) && !isDecoder(input)) {
+	if (isCodecSchema(input) && !isSchemaCodec(input)) {
 		return input;
 	}
 
-	if (!isDecoder(input)) {
-		throw new TypeError("Expected a Katabami Decoder or CodecSchema");
+	if (!isSchemaCodec(input)) {
+		throw new TypeError("Expected a Katabami Decoder, Encoder, or CodecSchema");
 	}
 
 	const schema =
@@ -78,14 +85,14 @@ const withSchemaUri = (
 };
 
 /**
- * Converts a Katabami decoder or {@link CodecSchema} to JSON Schema.
+ * Converts a Katabami decoder, encoder, or {@link CodecSchema} to JSON Schema.
  *
- * @param {AnyDecoder | CodecSchema} input - A decoder or its accepted-value schema.
+ * @param {AnyDecoder | AnyEncoder | CodecSchema} input - A decoder, an encoder, or its accepted-value schema.
  * @param {StandardJSONSchemaV1.Options | ToJsonSchemaOptions} options - Conversion options. Defaults to `draft-2020-12` and the input schema.
  * @returns {JsonSchema} The JSON Schema.
  */
 export function toJsonSchema(
-	input: AnyDecoder | CodecSchema,
+	input: AnyDecoder | AnyEncoder | CodecSchema,
 	options: StandardJSONSchemaV1.Options | ToJsonSchemaOptions = {},
 ): JsonSchema {
 	const target = assertSupportedTarget(options.target ?? "draft-2020-12");
