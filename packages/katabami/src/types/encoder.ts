@@ -14,6 +14,7 @@ import type {
 	Issues,
 	MergeIssues,
 } from "./issue";
+import type { StandardSchemaV1 } from "./standardSchema";
 
 /**
  * Issues for an array encoder.
@@ -44,14 +45,15 @@ export type ArrayEncodeResponse<
  * `In` is the value the caller already has. `Out` is the encoded value.
  * `SchemaAsync` is whether schema getters return a Promise.
  * `I` defaults to {@link IssuesFor}<In>, so an `Encoder<T>` annotation keeps
- * the input's issue paths.
+ * the input's issue paths. Standard Schema output is {@link Resolved} of
+ * `Out`, because `~standard.validate` unwraps async results.
  */
 export interface Encoder<
 	In,
 	Out = In,
 	I extends CodecIssue = IssuesFor<In>,
 	SchemaAsync extends boolean = false,
-> {
+> extends StandardSchemaV1<In, Resolved<Out>> {
 	/**
 	 * Applies another encoder chosen from the encoded value.
 	 * The next encoder reads the original input.

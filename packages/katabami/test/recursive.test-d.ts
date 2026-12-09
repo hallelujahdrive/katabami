@@ -11,9 +11,10 @@ type HasNestedNodePaths<T> = T extends {
 	? true
 	: false;
 
+// `optional` accepts null, so an `Encoder<Node>` annotation includes it.
 type Node = {
 	foo: string;
-	x?: Node;
+	x?: Node | null;
 };
 
 describe("recursive codec annotation", () => {

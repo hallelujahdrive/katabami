@@ -38,3 +38,4 @@ export type * from "./types/encoder";
 export type { IssueMessageKeys, TypeKeys } from "./types/format";
 export type * from "./types/issue";
 export type { CodecSchema } from "./types/schema";
+export type { StandardSchemaV1 } from "./types/standardSchema";

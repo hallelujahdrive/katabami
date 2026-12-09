@@ -25,26 +25,6 @@ type AnyDecoder = Decoder<unknown, unknown, Issue | Issues, boolean>;
  */
 type AnyEncoder = Encoder<any, any, any, any>;
 
-const standardProps = (
-	codec: AnyDecoder | AnyEncoder,
-): StandardSchemaV1.Props<unknown, unknown> => {
-	if ("~standard" in codec) {
-		return codec["~standard"];
-	}
-
-	return {
-		validate: () => ({
-			issues: [
-				{
-					message: "Standard Schema validate is unavailable for this encoder",
-				},
-			],
-		}),
-		vendor: "katabami",
-		version: 1,
-	};
-};
-
 /**
  * Wraps a Katabami decoder or encoder as a {@link StandardJSONSchemaV1}-compliant object.
  *
@@ -78,7 +58,7 @@ export function toStandardJsonSchema(
 ): StandardJsonSchema {
 	return {
 		"~standard": {
-			...standardProps(codec),
+			...codec["~standard"],
 			jsonSchema: {
 				input(options) {
 					return toJsonSchema(codec, options);

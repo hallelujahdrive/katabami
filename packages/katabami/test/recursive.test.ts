@@ -7,9 +7,10 @@ import {
 	getIssueMessage,
 } from "../src";
 
+// `optional` accepts null, so an `Encoder<Node>` annotation includes it.
 type Node = {
 	foo: string;
-	x?: Node;
+	x?: Node | null;
 };
 
 describe("recursive codec annotation", () => {

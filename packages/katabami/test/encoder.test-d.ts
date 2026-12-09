@@ -1,5 +1,11 @@
 import { assertType, describe, expectTypeOf, test } from "vitest";
-import { type Encoder, type Infer, decoder, encoder } from "../src";
+import {
+	type Encoder,
+	type Infer,
+	type StandardSchemaV1,
+	decoder,
+	encoder,
+} from "../src";
 
 describe("Encoder", () => {
 	test("string input and output are string", () => {
@@ -10,6 +16,23 @@ describe("Encoder", () => {
 			Parameters<typeof encoded.encodeValue>[0]
 		>().toEqualTypeOf<string>();
 		assertType<Encoder<string>>(encoded);
+		expectTypeOf(encoded).toExtend<StandardSchemaV1<string>>();
+	});
+
+	test("standard schema keeps input and resolves output", () => {
+		const mapped = encoder.string().map((value) => value.length);
+		const asyncMapped = encoder.string().map(async (value) => value.length);
+
+		expectTypeOf<
+			StandardSchemaV1.InferInput<typeof mapped>
+		>().toEqualTypeOf<string>();
+		expectTypeOf<
+			StandardSchemaV1.InferOutput<typeof mapped>
+		>().toEqualTypeOf<number>();
+		expectTypeOf<Infer<typeof asyncMapped>>().toEqualTypeOf<Promise<number>>();
+		expectTypeOf<
+			StandardSchemaV1.InferOutput<typeof asyncMapped>
+		>().toEqualTypeOf<number>();
 	});
 
 	test("is assignable to Encoder", () => {

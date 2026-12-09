@@ -97,8 +97,8 @@ if (!result.ok) {
 ```
 
 - **[Standard Schema](https://standardschema.dev/) compatible.** Every decoder
-  implements Standard Schema v1 (`vendor: "katabami"`), so it works with any
-  Standard Schema consumer.
+  and encoder implements Standard Schema v1 (`vendor: "katabami"`), so it works
+  with any Standard Schema consumer.
 
 ## Packages
 
@@ -459,7 +459,7 @@ const result = await decoder.decodeValue("42");
 
 ## Standard Schema
 
-Every decoder implements Standard Schema v1 (`vendor: "katabami"`):
+Every decoder and encoder implements Standard Schema v1 (`vendor: "katabami"`):
 
 ```ts
 import * as k from "katabami";
@@ -493,9 +493,9 @@ user["~standard"].validate(input, {
 });
 ```
 
-A decoder that returns its input unchanged has the same Standard Schema input
+A codec that returns its input unchanged has the same Standard Schema input
 and output. `map` and `andThen` keep that input and replace the output.
-`k.Infer` is the decoded value. `~standard.validate` awaits a returned
+`k.Infer` is that produced value. `~standard.validate` awaits a returned
 `Promise`, so `StandardSchemaV1.InferOutput` is the resolved value.
 
 ```ts
