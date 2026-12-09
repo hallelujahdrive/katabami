@@ -18,39 +18,35 @@
 
 [![CI](https://github.com/hallelujahdrive/katabami/actions/workflows/ci.yml/badge.svg)](https://github.com/hallelujahdrive/katabami/actions/workflows/ci.yml)
 
-Katabami is a TypeScript JSON decoding library.
+Katabami is a TypeScript library for decoding and encoding JSON.
 
-Compose small decoders into a larger one, then turn unknown JSON into a typed
-`Result`. Failures keep a nested issue tree, so you can report errors at the
-same shape as the input. Decoders also implement
-[Standard Schema](https://standardschema.dev/).
+Compose small decoders or encoders into a larger codec. A decoder turns
+unknown JSON into a typed `Result`. An encoder checks a value whose type is
+already known and can serialize it back to JSON. Failures keep a nested issue
+tree, so you can report errors in the same shape as the value. Decoders and
+encoders implement [Standard Schema](https://standardschema.dev/).
 
 ## Motivation
 
 Katabami follows [elm/json](https://package.elm-lang.org/packages/elm/json/latest/):
-a small set of type-level decoders, composed into larger ones. There is no
+a small set of type-level codecs, composed into larger ones. There is no
 constraint DSL (`min`, `email`, `regex`, and so on). The primitive building
 blocks are the types themselves (`string`, `int`, `object`, `union`, …).
 
-The job is to take serialized data from a boundary (HTTP, storage, a worker)
-and recover typed values on this side. That is decoding, not validation.
-
-A validator asks whether a value is acceptable and usually leaves it as
-`unknown` or the same runtime shape. A decoder answers a different question:
-given untyped input, can it be turned into this type? Success yields a value
+Decoding takes serialized data from a boundary (HTTP, storage, a worker) and
+recovers typed values on this side. Encoding takes a typed value, checks it
+with the same combinators, and writes JSON back out. Success yields a value
 the type system can trust; failure yields issues that explain why it could
 not.
-
-Katabami is a decoder library.
 
 ## Features
 
 - **A minimal type DSL, in the spirit of elm/json.** The combinators are the
   types themselves (`string`, `int`, `object`, `union`, …). You compose those
-  into the shape you want to recover. There is no separate constraint language.
-- **Types flow both ways.** `k.Infer` reads the decoded type off a
-  decoder. The same combinators also take a generic, so you can start from a
-  type and build a decoder that must match it.
+  into the shape you want. There is no separate constraint language.
+- **Types flow both ways.** `k.Infer` reads the produced type off a decoder
+  or an encoder. The same combinators also take a generic, so you can start
+  from a type and build a codec that must match it.
 
 ```ts
 import * as k from "katabami";
@@ -67,14 +63,20 @@ const fromType = k.decoder.object<User>({
   age: k.decoder.int(),
   name: k.decoder.string(),
 });
+
+const encoded = k.encoder.object<User>({
+  age: k.encoder.int(),
+  name: k.encoder.string(),
+});
 ```
 
-- **Async and sync compose the same way.** A decoder that returns a `Promise`
+- **Async and sync compose the same way.** A codec that returns a `Promise`
   (`map`, `andThen`, `lazy`) nests inside `object`, `array`, and the rest
-  exactly like a synchronous one. Decoding still goes through `decodeValue` /
-  `decodeString`; the result is a `Promise` only when the decoder is async.
-- **Issues follow the value’s structure.** Decode failures are not a flat list
-  first. `issues` is a nested object you can read like the input:
+  exactly like a synchronous one. Decoding goes through `decodeValue` /
+  `decodeString`, and encoding through `encodeValue` / `encodeString`. The
+  result is a `Promise` only when the codec is async.
+- **Issues follow the value’s structure.** Failures are not a flat list first.
+  `issues` is a nested object you can read like the value:
   `issues.user?.address?.zip`. `getIssueMessage` pulls the message off any
   node.
 
@@ -106,7 +108,7 @@ This repository is a pnpm workspace:
 
 | Package                                         | Description                                     |
 | ----------------------------------------------- | ----------------------------------------------- |
-| [`katabami`](packages/katabami)                 | Core decoders, issues, and Standard Schema      |
+| [`katabami`](packages/katabami)                 | Decoders, encoders, issues, and Standard Schema |
 | [`@katabami/json-schema`](packages/json-schema) | JSON Schema generation and Standard JSON Schema |
 | [`@katabami/i18next`](packages/i18next)         | i18next message formatting (`en` / `ja`)        |
 
@@ -263,7 +265,17 @@ const node: k.Decoder<Node> = k.decoder.lazy(() =>
 
 ## Encoders
 
-Encoders are the pair of decoders. They accept a value whose type is already known, check it, and produce a `Result`. `encodeString` serializes a successful value with `JSON.stringify`.
+Encoders accept a value whose type is already known, check it, and produce a
+`Result`. `encodeString` serializes a successful value with `JSON.stringify`.
+The combinators match the decoders (`array`, `tuple`, `union`, `lazy`, and
+the rest). `k.encoder.map` runs several encoders on the same input. `.map()`
+transforms the encoded value.
+
+`optional` accepts `null` or `undefined` and encodes that as `undefined`.
+The input type includes `null`; the output type includes `undefined`.
+
+`encoder.from(decoder)` reuses a decoder as an encoder. It accepts that
+decoder's input and checks it with the same codec.
 
 ```ts
 import * as k from "katabami";
@@ -297,7 +309,8 @@ k.encoder.index<[string, number]>()(0, k.encoder.string());
 
 ## Results and issues
 
-`decodeValue` / `decodeString` return a `Result`:
+`decodeValue`, `decodeString`, `encodeValue`, and `encodeString` return a
+`Result`:
 
 ```ts
 type Result<T, I> = { ok: true; value: T } | { ok: false; issues: I };
@@ -370,7 +383,8 @@ if (!result.ok) {
 
 `serializeResult` / `deserializeResult` apply that to a whole `Result`.
 Success is passed through; failure issues are flattened so the value is JSON-safe.
-After `JSON.parse`, pass `typeof decoder` to restore typed paths.
+After `JSON.parse`, pass `typeof decoder` or `typeof encoder` to restore
+typed paths.
 
 ```ts
 import * as k from "katabami";
@@ -419,22 +433,27 @@ const decoder = k.decoder.string().catch(() => ({
 
 `catch` can also recover by returning `{ ok: true, value }`.
 
-## Decoder methods
+## Methods
 
-| Method               | Purpose                           |
-| -------------------- | --------------------------------- |
-| `decodeValue(value)` | Decode an unknown value           |
-| `decodeString(json)` | `JSON.parse`, then decode         |
-| `map(fn)`            | Transform a successful value      |
-| `andThen(fn)`        | Continue with another decoder     |
-| `catch(fn)`          | Recover or remap issues           |
-| `getInputSchema()`   | Accepted-value schema for plugins |
-| `getOutputSchema()`  | Produced-value schema for plugins |
+Decoders and encoders share `map`, `andThen`, `catch`, and the schema getters.
+Decoding and encoding each have their own entry points.
+
+| Method                | Purpose                           |
+| --------------------- | --------------------------------- |
+| `decodeValue(value)`  | Decode an unknown value           |
+| `decodeString(json)`  | `JSON.parse`, then decode         |
+| `encodeValue(value)`  | Encode a typed value              |
+| `encodeString(value)` | Encode, then `JSON.stringify`     |
+| `map(fn)`             | Transform a successful value      |
+| `andThen(fn)`         | Continue with another codec       |
+| `catch(fn)`           | Recover or remap issues           |
+| `getInputSchema()`    | Accepted-value schema for plugins |
+| `getOutputSchema()`   | Produced-value schema for plugins |
 
 ```ts
 import * as k from "katabami";
 
-const port = k
+const port = k.decoder
   .string()
   .map(Number)
   .andThen((n) =>
@@ -444,10 +463,11 @@ const port = k
   );
 ```
 
-## Async decoding
+## Async
 
-If `map`, `andThen`, or `lazy` returns a `Promise`, the decoder becomes async:
-`decodeValue` / `decodeString` return `Promise<Result<...>>`.
+If `map`, `andThen`, or `lazy` returns a `Promise`, the codec becomes async.
+`decodeValue` / `decodeString`, or `encodeValue` / `encodeString`, return
+`Promise<Result<...>>`.
 
 ```ts
 import * as k from "katabami";
@@ -476,6 +496,11 @@ if (result.issues) {
 } else {
   console.log(result.value);
 }
+
+const length = k.encoder.string().map((value) => value.length);
+
+length["~standard"].validate("Ada");
+// { value: 3 }
 ```
 
 Pass a custom formatter through `libraryOptions`:
@@ -495,8 +520,9 @@ user["~standard"].validate(input, {
 
 A codec that returns its input unchanged has the same Standard Schema input
 and output. `map` and `andThen` keep that input and replace the output.
-`k.Infer` is that produced value. `~standard.validate` awaits a returned
-`Promise`, so `StandardSchemaV1.InferOutput` is the resolved value.
+`k.Infer` is the decoded value of a decoder and the encoded value of an
+encoder. `~standard.validate` awaits a returned `Promise`, so
+`StandardSchemaV1.InferOutput` is the resolved value.
 
 ```ts
 import * as k from "katabami";

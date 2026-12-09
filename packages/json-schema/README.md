@@ -43,12 +43,14 @@ Async `getInputSchema()` is not supported by `toJsonSchema`. Resolve the schema
 first, then convert.
 
 `getInputSchema()` is the accepted **input**. `getOutputSchema()` is the produced
-value. For most codecs they match. `field`, `index`, and `at` use the inner
-codec's schema as output. `map` and `andThen` make the output schema
-inaccessible. `toJsonSchema(decoder, { io: "output" })` and
-`toStandardJsonSchema(decoder)["~standard"].jsonSchema.output()` use that
-output schema. Optional constraint fields (`format`, `pattern`, `minLength`,
-`minimum`, `maxItems`, …) are converted automatically.
+value. For most codecs they match. `field`, `index`, and `at` keep the
+container as input and use the inner codec's schema as output. `map` and
+`andThen` keep the input schema and make the output schema inaccessible.
+`toJsonSchema(codec, { io: "output" })` and
+`toStandardJsonSchema(codec)["~standard"].jsonSchema.output()` read that
+output schema from a decoder or an encoder. Optional constraint fields
+(`format`, `pattern`, `minLength`, `minimum`, `maxItems`, …) are converted
+automatically.
 
 ## Documentation
 
