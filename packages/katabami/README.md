@@ -18,11 +18,9 @@
 
 [![CI](https://github.com/hallelujahdrive/katabami/actions/workflows/ci.yml/badge.svg)](https://github.com/hallelujahdrive/katabami/actions/workflows/ci.yml)
 
-Katabami is a TypeScript JSON decoding library.
-
-Compose small decoders into a larger one, then turn unknown JSON into a typed
-`Result`. Failures keep a nested issue tree, so you can report errors at the
-same shape as the input. Decoders also implement
+Katabami decodes unknown JSON into a typed `Result`, and encodes a typed
+value back to JSON. Failures keep a nested issue tree, so you can report
+errors in the same shape as the value. Decoders and encoders implement
 [Standard Schema](https://standardschema.dev/).
 
 ## Install
@@ -94,7 +92,7 @@ const encodedName: e.Encoder<string> = e.string();
 
 ## Issues
 
-Decode failures keep a nested issue tree you can read like the input:
+Failures keep a nested issue tree you can read like the value:
 
 ```ts
 import * as k from "katabami";
@@ -142,7 +140,7 @@ export const date = () =>
 
 ## Documentation
 
-Full decoder list, `flattenIssues` / `unflattenIssues`,
+Decoders, encoders, `flattenIssues` / `unflattenIssues`,
 `serializeResult` / `deserializeResult`, `unwrapResult`,
 Standard Schema, JSON Schema, i18next usage, and `replaceSchema`:
 

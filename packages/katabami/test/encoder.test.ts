@@ -164,6 +164,29 @@ describe("encoder", () => {
 		expect(raw.getOutputSchema()).toEqual({ kind: "unknown" });
 	});
 
+	test("implements Standard Schema", async () => {
+		const name = encoder.string();
+		const length = encoder.string().map((value) => value.length);
+		const asyncLength = encoder
+			.string()
+			.map(async (value) => value?.length ?? 0);
+
+		expect(name["~standard"].vendor).toBe("katabami");
+		expect(name["~standard"].version).toBe(1);
+		expect(name["~standard"].validate("Ada")).toEqual({ value: "Ada" });
+		expect(name["~standard"].validate(1)).toMatchObject({
+			issues: [
+				expect.objectContaining({
+					message: "Expected string, but received number.",
+				}),
+			],
+		});
+		expect(length["~standard"].validate("Ada")).toEqual({ value: 3 });
+		await expect(asyncLength["~standard"].validate("Ada")).resolves.toEqual({
+			value: 3,
+		});
+	});
+
 	test("from checks the decoder input", async () => {
 		const name = encoder.from(decoder.string());
 		const lazyName = encoder.from(decoder.lazy(async () => decoder.string()));

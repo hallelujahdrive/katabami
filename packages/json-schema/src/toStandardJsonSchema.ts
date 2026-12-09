@@ -1,4 +1,12 @@
-import type { Decoder, Issue, Issues, StandardSchemaV1 } from "katabami";
+import type {
+	CodecIssue,
+	Decoder,
+	Encoder,
+	Issue,
+	Issues,
+	Resolved,
+	StandardSchemaV1,
+} from "katabami";
 import { toJsonSchema } from "./toJsonSchema";
 import type { StandardJSONSchemaV1 } from "./types/standardJsonSchema";
 
@@ -10,33 +18,53 @@ export type StandardJsonSchema<
 	Output = Input,
 > = StandardJSONSchemaV1<Input, Output> & StandardSchemaV1<Input, Output>;
 
+type AnyDecoder = Decoder<unknown, unknown, Issue | Issues, boolean>;
+
 /**
- * Wraps a Katabami decoder as a {@link StandardJSONSchemaV1}-compliant object.
+ * Every encoder. `any` matches concrete input and output type parameters.
+ */
+type AnyEncoder = Encoder<any, any, any, any>;
+
+/**
+ * Wraps a Katabami decoder or encoder as a {@link StandardJSONSchemaV1}-compliant object.
  *
- * The returned value also preserves the decoder's Standard Schema `validate`.
- * Input and output types follow the decoder, so `map` and `andThen` keep the
+ * The returned value also preserves the codec's Standard Schema `validate`.
+ * Input and output types follow the codec, so `map` and `andThen` keep the
  * input type and replace the output type.
  *
- * @param {Decoder<unknown, unknown, Issue | Issues, boolean>} decoder - The decoder to wrap.
+ * @param {AnyDecoder} decoder - The decoder to wrap.
  * @returns {StandardJsonSchema} The Standard JSON Schema object.
  */
-export function toStandardJsonSchema<
-	D extends Decoder<unknown, unknown, Issue | Issues, boolean>,
->(
+export function toStandardJsonSchema<D extends AnyDecoder>(
 	decoder: D,
 ): StandardJsonSchema<
 	StandardSchemaV1.InferInput<D>,
 	StandardSchemaV1.InferOutput<D>
-> {
+>;
+/**
+ * @param {Encoder<In, Out, I, SchemaAsync>} encoder - The encoder to wrap.
+ * @returns {StandardJsonSchema<In, Resolved<Out>>} The Standard JSON Schema object.
+ */
+export function toStandardJsonSchema<
+	In,
+	Out,
+	I extends CodecIssue,
+	SchemaAsync extends boolean,
+>(
+	encoder: Encoder<In, Out, I, SchemaAsync>,
+): StandardJsonSchema<In, Resolved<Out>>;
+export function toStandardJsonSchema(
+	codec: AnyDecoder | AnyEncoder,
+): StandardJsonSchema {
 	return {
 		"~standard": {
-			...decoder["~standard"],
+			...codec["~standard"],
 			jsonSchema: {
 				input(options) {
-					return toJsonSchema(decoder, options);
+					return toJsonSchema(codec, options);
 				},
 				output(options) {
-					return toJsonSchema(decoder, { ...options, io: "output" });
+					return toJsonSchema(codec, { ...options, io: "output" });
 				},
 			},
 		},

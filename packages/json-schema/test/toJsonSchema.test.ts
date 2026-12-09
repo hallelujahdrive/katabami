@@ -324,12 +324,32 @@ describe("toJsonSchema", () => {
 		});
 	});
 
+	test("accepts an encoder", () => {
+		expect(toJsonSchema(k.encoder.string())).toEqual({
+			$schema: "https://json-schema.org/draft/2020-12/schema",
+			type: "string",
+		});
+		expect(
+			toJsonSchema(
+				k.encoder.field<{ name: string }>()("name", k.encoder.string()),
+				{ io: "output" },
+			),
+		).toEqual({
+			$schema: "https://json-schema.org/draft/2020-12/schema",
+			type: "string",
+		});
+	});
+
 	test("throws for async schemas", () => {
 		const decoder = k.decoder.lazy(() =>
 			Promise.resolve(k.decoder.object({ name: k.decoder.string() })),
 		);
+		const encoder = k.encoder.lazy(() =>
+			Promise.resolve(k.encoder.object({ name: k.encoder.string() })),
+		);
 
 		expect(() => toJsonSchema(decoder)).toThrow(/Async CodecSchema/);
+		expect(() => toJsonSchema(encoder)).toThrow(/Async CodecSchema/);
 	});
 
 	test("throws for unsupported targets", () => {
@@ -435,5 +455,32 @@ describe("toStandardJsonSchema", () => {
 				expect.objectContaining({ message: expect.any(String) }),
 			]),
 		});
+	});
+
+	test("accepts an encoder", () => {
+		const schema = toStandardJsonSchema(k.encoder.string());
+		const mapped = k.encoder.string().map((value) => value.length);
+
+		expect(
+			schema["~standard"].jsonSchema.input({ target: "draft-2020-12" }),
+		).toEqual({
+			$schema: "https://json-schema.org/draft/2020-12/schema",
+			type: "string",
+		});
+		expect(schema["~standard"].validate("hello")).toEqual({
+			value: "hello",
+		});
+		expect(toJsonSchema(mapped)).toEqual({
+			$schema: "https://json-schema.org/draft/2020-12/schema",
+			type: "string",
+		});
+		expect(() => toJsonSchema(mapped, { io: "output" })).toThrow(
+			k.OutputSchemaAccessError,
+		);
+		expect(() =>
+			toStandardJsonSchema(mapped)["~standard"].jsonSchema.output({
+				target: "draft-2020-12",
+			}),
+		).toThrow(k.OutputSchemaAccessError);
 	});
 });
