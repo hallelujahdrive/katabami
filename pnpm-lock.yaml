@@ -142,7 +142,7 @@ importers:
   packages/katabami:
     dependencies:
       '@katabami/issues':
-        specifier: workspace:*
+        specifier: workspace:^0.6.0
         version: link:../issues
     devDependencies:
       rolldown:
