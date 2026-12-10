@@ -2,7 +2,7 @@
 // @ts-check
 
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const bumpTypes = new Set([
@@ -18,8 +18,10 @@ const bumpTypes = new Set([
 
 const usage = `Usage:
   pnpm release -- <bump> [--preid <id>] [--push] [--dry-run]
+  pnpm run version -- <bump> [--preid <id>] [--push] [--dry-run]
 
 Bumps every workspace package, commits, and tags v<version>.
+\`npm version\` and \`pnpm version\` stop in preversion. Use this script.
 
 <bump> is patch, minor, major, prepatch, preminor, premajor, prerelease,
 from-git, or an explicit version such as 0.1.0.
@@ -86,6 +88,26 @@ function isPackageManifest(value) {
 	);
 }
 
+/**
+ * @param {string} version
+ * @returns {string}
+ */
+function issuesDependencySpec(version) {
+	if (version.includes("-")) return "workspace:*";
+
+	const match = /^(\d+)\.(\d+)\.\d+$/.exec(version);
+	if (match == null) {
+		throw new Error(
+			`cannot derive an @katabami/issues range from version ${version}`,
+		);
+	}
+
+	const major = Number(match[1]);
+	const minor = Number(match[2]);
+	if (major === 0) return `workspace:^0.${minor}.0`;
+	return `workspace:^${major}.0.0`;
+}
+
 function main() {
 	const options = parseArgs(process.argv.slice(2));
 
@@ -93,14 +115,20 @@ function main() {
 		assertCleanWorktree();
 	}
 
-	const versionArgs = ["version", options.bump, "-r"];
+	const versionArgs = ["version", options.bump, "-r", "--no-git-checks"];
 	if (options.preid != null) {
 		versionArgs.push("--preid", options.preid);
 	}
 
-	run("pnpm", versionArgs, { dryRun: options.dryRun });
-
 	if (options.dryRun) {
+		process.stdout.write(
+			"$ # set katabami's @katabami/issues dependency to workspace:*\n",
+		);
+		process.stdout.write(`$ pnpm ${versionArgs.join(" ")}\n`);
+		process.stdout.write(
+			"$ # set @katabami/issues to ^<minor>.0 (pre-1.0) or the exact prerelease\n",
+		);
+		process.stdout.write("$ pnpm install\n");
 		process.stdout.write("$ git add -u\n");
 		process.stdout.write('$ git commit -m "chore: release v<new-version>"\n');
 		process.stdout.write("$ git tag v<new-version>\n");
@@ -111,7 +139,16 @@ function main() {
 		return;
 	}
 
+	// `workspace:*` matches the package both before and after the bump.
+	// `pnpm version` keeps an explicit range, so a later minor would stay on
+	// `^0.5.0` after the packages move to 0.6.0. Widen it again below.
+	setKatabamiIssuesDependency("workspace:*");
+	run("pnpm", versionArgs);
+
 	const version = currentVersion();
+	setKatabamiIssuesDependency(issuesDependencySpec(version));
+	run("pnpm", ["install"]);
+
 	const tag = `v${version}`;
 	const message = `chore: release ${tag}`;
 
@@ -230,6 +267,32 @@ function run(command, args, options = {}) {
 		process.exit(result.status ?? 1);
 	}
 }
+
+/**
+ * @param {string} spec
+ */
+function setKatabamiIssuesDependency(spec) {
+	const path = "packages/katabami/package.json";
+	const source = readFileSync(path, "utf8");
+	const declaration = `"@katabami/issues": "${spec}"`;
+	const next = source.replace(/"@katabami\/issues": "[^"]*"/, declaration);
+	if (!next.includes(declaration)) {
+		throw new Error(`failed to set @katabami/issues in ${path}`);
+	}
+	if (next !== source) writeFileSync(path, next);
+}
+
+if (process.argv.includes("--preversion")) {
+	if (process.env.KATABAMI_RELEASE === "1") process.exit(0);
+	process.stderr.write("Use pnpm release instead of npm version.\n");
+	process.exit(1);
+}
+
+// `pnpm version` runs this file again through the root `version` script.
+if (process.env.KATABAMI_RELEASE === "1") {
+	process.exit(0);
+}
+process.env.KATABAMI_RELEASE = "1";
 
 try {
 	main();
