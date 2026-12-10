@@ -42,6 +42,7 @@ jobs:
       - name: Pack packages
         run: |
           mkdir -p "${RUNNER_TEMP}/packs"
+          pnpm --filter @katabami/issues pack --pack-destination "${RUNNER_TEMP}/packs"
           pnpm --filter katabami pack --pack-destination "${RUNNER_TEMP}/packs"
           pnpm --filter @katabami/i18next pack --pack-destination "${RUNNER_TEMP}/packs"
           pnpm --filter @katabami/json-schema pack --pack-destination "${RUNNER_TEMP}/packs"
@@ -49,11 +50,12 @@ jobs:
       - name: Install packed packages with npm
         run: |
           shopt -s nullglob
+          issues_tgz=("${RUNNER_TEMP}/packs"/katabami-issues-*.tgz)
           katabami_tgz=("${RUNNER_TEMP}/packs"/katabami-[0-9]*.tgz)
           i18next_tgz=("${RUNNER_TEMP}/packs"/katabami-i18next-*.tgz)
           json_schema_tgz=("${RUNNER_TEMP}/packs"/katabami-json-schema-*.tgz)
 
-          if [[ ${#katabami_tgz[@]} -ne 1 || ${#i18next_tgz[@]} -ne 1 || ${#json_schema_tgz[@]} -ne 1 ]]; then
+          if [[ ${#issues_tgz[@]} -ne 1 || ${#katabami_tgz[@]} -ne 1 || ${#i18next_tgz[@]} -ne 1 || ${#json_schema_tgz[@]} -ne 1 ]]; then
             echo "expected one tarball per package" >&2
             ls -la "${RUNNER_TEMP}/packs"
             exit 1
@@ -63,13 +65,14 @@ jobs:
           cd "${RUNNER_TEMP}/npm-install-check"
           npm init --yes
           npm pkg set type=module
-          npm install "${katabami_tgz[0]}" "${i18next_tgz[0]}" "${json_schema_tgz[0]}" i18next
-          npm ls katabami @katabami/i18next @katabami/json-schema i18next
+          npm install "${issues_tgz[0]}" "${katabami_tgz[0]}" "${i18next_tgz[0]}" "${json_schema_tgz[0]}" i18next
+          npm ls @katabami/issues katabami @katabami/i18next @katabami/json-schema i18next
 
       - name: Import packed packages
         working-directory: ${{ runner.temp }}/npm-install-check
         run: |
           cat > smoke.mjs <<'EOF'
+          import { createIssues, getIssueMessage, unflattenIssues } from "@katabami/issues";
           import * as k from "katabami";
           import * as d from "katabami/decoder";
           import * as e from "katabami/encoder";
@@ -80,6 +83,17 @@ jobs:
             toStandardJsonSchema,
           } from "@katabami/json-schema";
           import i18next from "i18next";
+
+          const restored = unflattenIssues([
+            { message: "root failed" },
+            { message: "nested failed", path: ["name"] },
+          ]);
+          if (getIssueMessage(restored.name)?.message !== "nested failed") {
+            throw new Error("@katabami/issues unflatten failed");
+          }
+          if (getIssueMessage(createIssues("custom", "Custom issue"))?.message !== "Custom issue") {
+            throw new Error("@katabami/issues createIssues failed");
+          }
 
           const result = k.decoder.string().decodeValue("ok");
           if (!result.ok || result.value !== "ok") {

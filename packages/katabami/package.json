@@ -3,6 +3,9 @@
 	"bugs": {
 		"url": "https://github.com/hallelujahdrive/katabami/issues"
 	},
+	"dependencies": {
+		"@katabami/issues": "workspace:^0.5.0"
+	},
 	"description": "Katabami is a JSON decoding library",
 	"devDependencies": {
 		"rolldown": "catalog:",

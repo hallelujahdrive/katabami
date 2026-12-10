@@ -140,7 +140,8 @@ export const date = () =>
 
 ## Documentation
 
-Decoders, encoders, `flattenIssues` / `unflattenIssues`,
+Decoders, encoders, `flattenIssues` / `unflattenIssues`
+(re-exported from `@katabami/issues`),
 `serializeResult` / `deserializeResult`, `unwrapResult`,
 Standard Schema, JSON Schema, i18next usage, and `replaceSchema`:
 

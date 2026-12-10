@@ -108,7 +108,8 @@ This repository is a pnpm workspace:
 
 | Package                                         | Description                                     |
 | ----------------------------------------------- | ----------------------------------------------- |
-| [`katabami`](packages/katabami)                 | Decoders, encoders, issues, and Standard Schema |
+| [`katabami`](packages/katabami)                 | Decoders, encoders, and Standard Schema         |
+| [`@katabami/issues`](packages/issues)           | Issue trees for any Standard Schema failure     |
 | [`@katabami/json-schema`](packages/json-schema) | JSON Schema generation and Standard JSON Schema |
 | [`@katabami/i18next`](packages/i18next)         | i18next message formatting (`en` / `ja`)        |
 
@@ -122,6 +123,7 @@ pnpm add katabami
 Optional integrations:
 
 ```sh
+pnpm add @katabami/issues
 pnpm add @katabami/json-schema
 pnpm add @katabami/i18next i18next
 ```
@@ -379,6 +381,22 @@ if (!result.ok) {
   k.getIssueMessage(restored.foo?.bar)?.message;
   // already a formatted string
 }
+```
+
+`@katabami/issues` exports the same `createIssues`, `flattenIssues`, and
+`unflattenIssues` without decoders or encoders. Use it on any Standard Schema
+issue list. There, `createIssues` accepts any string. Import it from `katabami`
+when you want autocomplete for `issue.*` messages and `type.*` names.
+`katabami` depends on `@katabami/issues@^0.5.0`, so 0.5.x installs one copy.
+Loading two versions throws: each copy keeps issue metadata in its own WeakMap.
+
+```ts
+import { createIssues, flattenIssues, unflattenIssues } from "@katabami/issues";
+
+const restored = unflattenIssues([
+  { message: "root failed" },
+  { message: "nested failed", path: ["user", "name"] },
+]);
 ```
 
 `serializeResult` / `deserializeResult` apply that to a whole `Result`.

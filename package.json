@@ -37,20 +37,22 @@
 		"url": "git+ssh://git@github.com/hallelujahdrive/katabami.git"
 	},
 	"scripts": {
-		"build": "pnpm --filter katabami run build && pnpm --filter '@katabami/*' run build",
-		"build:test": "pnpm --filter katabami run build:test && pnpm --filter '@katabami/*' run build:test",
+		"build": "pnpm -r --filter './packages/*' run build",
+		"build:test": "pnpm -r --filter './packages/*' run build:test",
 		"check": "oxlint --max-warnings=0 --report-unused-disable-directives && oxfmt --check && eslint .",
 		"check:fix": "oxlint --fix --max-warnings=0 --report-unused-disable-directives && oxfmt && eslint . --fix",
-		"dpdm": "dpdm --exit-code circular:1 \"packages/*/src/index.ts\"",
+		"dpdm": "pnpm --filter @katabami/issues run build && dpdm --exit-code circular:1 \"packages/*/src/index.ts\"",
 		"format": "oxfmt --check && eslint .",
 		"format:fix": "oxfmt && eslint . --fix",
 		"lint": "oxlint --max-warnings=0 --report-unused-disable-directives && eslint .",
 		"lint:fix": "oxlint --fix --max-warnings=0 --report-unused-disable-directives && eslint . --fix",
 		"prepare": "husky",
+		"preversion": "node scripts/release.mjs --preversion",
 		"release": "node scripts/release.mjs",
 		"test": "pnpm --filter './packages/*' run test",
 		"test:typecheck": "pnpm --filter './packages/*' run test:typecheck",
-		"types:check": "tsc --noEmit --pretty"
+		"types:check": "tsc --noEmit --pretty",
+		"version": "pnpm run release"
 	},
 	"type": "module",
 	"version": "0.5.6"

@@ -1,0 +1,53 @@
+{
+	"author": "hallelujahdrive",
+	"bugs": {
+		"url": "https://github.com/hallelujahdrive/katabami/issues"
+	},
+	"description": "Standard Schema issue trees: create, flatten, and unflatten",
+	"devDependencies": {
+		"rolldown": "catalog:",
+		"rolldown-plugin-dts": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	},
+	"exports": {
+		".": {
+			"import": "./dist/index.js",
+			"types": "./dist/index.d.ts"
+		}
+	},
+	"files": [
+		"README.md",
+		"dist"
+	],
+	"homepage": "https://github.com/hallelujahdrive/katabami#readme",
+	"keywords": [
+		"issues",
+		"katabami",
+		"standard-schema",
+		"typescript",
+		"validation"
+	],
+	"license": "WTFPL",
+	"main": "./dist/index.js",
+	"name": "@katabami/issues",
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	},
+	"repository": {
+		"directory": "packages/issues",
+		"type": "git",
+		"url": "https://github.com/hallelujahdrive/katabami.git"
+	},
+	"scripts": {
+		"build": "rolldown -c",
+		"build:test": "rolldown -c",
+		"test": "vitest",
+		"test:typecheck": "vitest --typecheck",
+		"version": "node scripts/sync-version.mjs"
+	},
+	"type": "module",
+	"types": "./dist/index.d.ts",
+	"version": "0.5.6"
+}

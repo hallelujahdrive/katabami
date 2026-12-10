@@ -9,6 +9,7 @@ const input = globSync("src/**/*.ts").filter(
 const isTestBuild = process.env.npm_lifecycle_event === "build:test";
 
 export default defineConfig({
+	external: ["@katabami/issues"],
 	input,
 	output: {
 		cleanDir: true,
