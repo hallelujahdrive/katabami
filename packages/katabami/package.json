@@ -4,7 +4,7 @@
 		"url": "https://github.com/hallelujahdrive/katabami/issues"
 	},
 	"dependencies": {
-		"@katabami/issues": "workspace:^0.5.0"
+		"@katabami/issues": "workspace:*"
 	},
 	"description": "Katabami is a JSON decoding library",
 	"devDependencies": {
@@ -70,5 +70,5 @@
 	},
 	"type": "module",
 	"types": "./dist/index.d.ts",
-	"version": "0.5.6"
+	"version": "0.6.0-beta.0"
 }
