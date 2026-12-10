@@ -2,7 +2,7 @@
  * Keep this equal to `package.json`'s `version`.
  * `pnpm version` rewrites it via `scripts/sync-version.mjs`.
  */
-export const ISSUES_VERSION = "0.6.0-beta.1";
+export const ISSUES_VERSION = "0.6.0-beta.2";
 
 const installedVersionKey = Symbol.for("@katabami/issues");
 
