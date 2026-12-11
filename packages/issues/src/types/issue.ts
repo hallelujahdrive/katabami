@@ -170,7 +170,8 @@ export type UnflattenedIssues = _Issues<
  * Rebuilds an issues tree from flattened `{ message, path }` entries.
  * A finite tuple keeps literal paths. Repeated paths at one depth become a
  * tuple: the first message belongs to the node, and each later message is one
- * member. An open array falls back to {@link UnflattenedIssues}.
+ * member. A union of finite tuples is merged so every member's fields stay
+ * readable. An open array falls back to {@link UnflattenedIssues}.
  */
 export type UnflattenedIssuesFromFlattened<T> = UnflattenIssueList<T>;
 
@@ -195,11 +196,25 @@ type AnyConstituentExtends<Value, Target> = Value extends unknown
 		: false
 	: never;
 
-type AsMergedIssues<V> = [V] extends [never]
-	? never
-	: HasDistinctKeys<V> extends true
-		? MergeIssuesOf<V>
-		: V;
+type AsMergedIssues<
+	V,
+	Deep extends boolean = false,
+	Depth extends readonly unknown[] = [],
+> = number extends Depth["length"]
+	? V
+	: Depth["length"] extends 5
+		? V
+		: [V] extends [never]
+			? never
+			: HasOpenIndex<V> extends true
+				? V
+				: HasDistinctKeys<V> extends true
+					? MergeIssuesOf<V, Deep, [...Depth, unknown]>
+					: Deep extends true
+						? NeedsMerge<V> extends true
+							? MergeIssuesOf<V, true, [...Depth, unknown]>
+							: V
+						: V;
 
 /**
  * Common issue types
@@ -226,6 +241,12 @@ type ConcreteKeys<T> = keyof T extends infer Key
 					: Key
 			: never
 	: never;
+
+type ConstituentHasOpenIndex<T> = string extends keyof T
+	? true
+	: number extends keyof T
+		? true
+		: false;
 
 /**
  * Custom issue types
@@ -345,6 +366,8 @@ type FlattenTuple<
 
 type FormattedNode<T> = _Issues<T, FormattedIssue>;
 
+type HasAnyTrue<T> = [true] extends [T] ? true : false;
+
 /**
  * Optional fields on different objects are mutually assignable, so a normal
  * union check treats `{ name?: _ } | { age?: _ }` as one type. Compare keys
@@ -374,6 +397,16 @@ type HasOpen<Items> = Items extends readonly [infer Head, ...infer Tail]
 		: HasOpen<Tail>
 	: false;
 
+/**
+ * True when any member has a string or numeric index.
+ * Those trees are already open, and walking them (`IssuesObject`) does not terminate.
+ */
+type HasOpenIndex<T> = [T] extends [never]
+	? false
+	: [true] extends [T extends unknown ? ConstituentHasOpenIndex<T> : never]
+		? true
+		: false;
+
 type IsAny<T> = 0 extends 1 & T ? true : false;
 
 type IsRecursiveStringIndex<T> = string extends keyof T
@@ -391,6 +424,18 @@ type IssueShape<T extends IssueType> = T extends "union"
 	: T extends "array" | "object" | "record"
 		? IssuesObject
 		: Record<never, never>;
+
+/**
+ * Tuple members are not mutually assignable, unlike optional object fields.
+ * Used to detect a union of flattened lists before they are restored.
+ */
+type IsUnion<T, U = T> = [T] extends [never]
+	? false
+	: T extends unknown
+		? [U] extends [T]
+			? false
+			: true
+		: never;
 
 type LiteralKeys<Key> = Key extends string
 	? string extends Key
@@ -437,19 +482,21 @@ type MergeIssuesNumericLiteralKeys<T> = Extract<
 	`${number}`
 >;
 
-type MergeIssuesNumericShape<T> = [MergeIssuesNumericLiteralKeys<T>] extends [
-	never,
-]
+type MergeIssuesNumericShape<
+	T,
+	Deep extends boolean = false,
+	Depth extends readonly unknown[] = [],
+> = [MergeIssuesNumericLiteralKeys<T>] extends [never]
 	? number extends MergeIssuesKeys<T>
 		? {
-				readonly [key: number]:
-					| AsMergedIssues<MergeIssuesValue<T, number>>
-					| undefined;
+				readonly [key: number]: MergeIssuesValue<T, number> | undefined;
 			}
 		: unknown
 	: {
 			readonly [K in MergeIssuesNumericLiteralKeys<T>]?: AsMergedIssues<
-				MergeIssuesNumericValue<T, K>
+				MergeIssuesNumericValue<T, K>,
+				Deep,
+				Depth
 			>;
 		};
 
@@ -461,13 +508,22 @@ type MergeIssuesNumericValue<T, K extends `${number}`> = T extends unknown
 			: never
 	: never;
 
-type MergeIssuesOf<T> = [T] extends [never]
+type MergeIssuesOf<
+	T,
+	Deep extends boolean = false,
+	Depth extends readonly unknown[] = [],
+> = [T] extends [never]
 	? never
-	: _Issues<MergeIssuesShape<T>, IssueLabelOf<T>>;
+	: _Issues<MergeIssuesShape<T, Deep, Depth>, IssueLabelOf<T>>;
 
-type MergeIssuesShape<T> = [MergeIssuesKeys<T>] extends [never]
+type MergeIssuesShape<
+	T,
+	Deep extends boolean = false,
+	Depth extends readonly unknown[] = [],
+> = [MergeIssuesKeys<T>] extends [never]
 	? Record<never, never>
-	: MergeIssuesStringShape<T> & MergeIssuesNumericShape<T>;
+	: MergeIssuesStringShape<T, Deep, Depth> &
+			MergeIssuesNumericShape<T, Deep, Depth>;
 
 type MergeIssuesStringKeys<T> = Exclude<
 	MergeIssuesKeys<T>,
@@ -486,18 +542,22 @@ type MergeIssuesStringProps<T> = {
 	[K in keyof T as MergeIssuesStringPropKey<K>]: Exclude<T[K], undefined>;
 };
 
-type MergeIssuesStringShape<T> =
+type MergeIssuesStringShape<
+	T,
+	Deep extends boolean = false,
+	Depth extends readonly unknown[] = [],
+> =
 	string extends MergeIssuesKeys<T>
 		? {
-				readonly [key: string]:
-					| AsMergedIssues<MergeIssuesStringValues<T>>
-					| undefined;
+				readonly [key: string]: MergeIssuesStringValues<T> | undefined;
 			}
 		: [MergeIssuesStringKeys<T>] extends [never]
 			? unknown
 			: {
 					readonly [K in MergeIssuesStringKeys<T>]?: AsMergedIssues<
-						MergeIssuesValue<T, K>
+						MergeIssuesValue<T, K>,
+						Deep,
+						Depth
 					>;
 				};
 
@@ -510,6 +570,32 @@ type MergeIssuesValue<T, K extends PropertyKey> = T extends unknown
 		? Exclude<T[K], undefined>
 		: never
 	: never;
+
+/**
+ * True when any shared key still hides a field that exists on only one member.
+ * Used only when restoring a union of flattened tuples. Open indexes are
+ * skipped so the walk cannot follow `IssuesObject`.
+ */
+type NeedsMerge<
+	T,
+	Depth extends readonly unknown[] = [],
+> = number extends Depth["length"]
+	? false
+	: Depth["length"] extends 8
+		? false
+		: [T] extends [never]
+			? false
+			: HasOpenIndex<T> extends true
+				? false
+				: HasDistinctKeys<T> extends true
+					? true
+					: HasAnyTrue<NeedsMergeKey<T, MergeIssuesKeys<T>, Depth>>;
+
+type NeedsMergeKey<T, K, Depth extends readonly unknown[]> = [K] extends [never]
+	? false
+	: K extends PropertyKey
+		? NeedsMerge<MergeIssuesValue<T, K>, [...Depth, unknown]>
+		: false;
 
 type NextSegment<
 	Items,
@@ -668,7 +754,9 @@ type UnflattenIssueList<T> = [T] extends [never]
 	: [T] extends [readonly unknown[]]
 		? [number] extends [T["length"]]
 			? UnflattenedIssues
-			: UnflattenNodes<NormalizeList<T>>
+			: [IsUnion<T>] extends [true]
+				? MergeIssuesOf<UnflattenNodes<NormalizeList<T>>, true>
+				: UnflattenNodes<NormalizeList<T>>
 		: UnflattenedIssues;
 
 type UnflattenNodes<
