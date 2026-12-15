@@ -245,6 +245,18 @@ describe("Encoder", () => {
 		assertType<Encoder<{ foo: string }, Promise<{ foo: number }>>>(asyncObject);
 	});
 
+	test("array of a union keeps mixed elements", () => {
+		const items = encoder.array(
+			encoder.union(encoder.string(), encoder.number()),
+		);
+
+		expectTypeOf<Parameters<typeof items.encodeValue>[0]>().toEqualTypeOf<
+			Array<number | string>
+		>();
+		expectTypeOf<Infer<typeof items>>().toEqualTypeOf<Array<number | string>>();
+		assertType<Encoder<Array<number | string>, Array<number | string>>>(items);
+	});
+
 	test("optional follows a declared input and output", () => {
 		const encoded = encoder.optional<string, number>(
 			encoder.string().map((value) => value.length),

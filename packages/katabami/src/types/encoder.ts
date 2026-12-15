@@ -34,7 +34,7 @@ export type ArrayEncodeResponse<
 	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 > =
 	E extends Encoder<unknown, infer A, CodecIssue, boolean>
-		? A extends Resolved<A>
+		? [A] extends [Resolved<A>]
 			? A[]
 			: Promise<Resolved<A>[]>
 		: never;
@@ -361,7 +361,7 @@ export type OneOrMoreEncodeResponse<
 	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 > =
 	E extends Encoder<unknown, infer A, CodecIssue, boolean>
-		? A extends Resolved<A>
+		? [A] extends [Resolved<A>]
 			? [A, ...A[]]
 			: Promise<[Resolved<A>, ...Resolved<A>[]]>
 		: never;

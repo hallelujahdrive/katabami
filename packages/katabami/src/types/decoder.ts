@@ -30,7 +30,7 @@ export type ArrayDecodeIssues<
  */
 export type ArrayDecodeResponse<T extends Decoder<unknown>> =
 	T extends Decoder<any, infer A, any, any>
-		? A extends Resolved<A>
+		? [A] extends [Resolved<A>]
 			? A[]
 			: Promise<Resolved<A>[]>
 		: never;
@@ -284,7 +284,7 @@ export type Infer<
 	? InferEncoded<R>
 	: T extends Decoder<any, infer A, CodecIssue, boolean>
 		? A
-		: "";
+		: never;
 
 /**
  * Issue tree for a `Decoder<T>` or `Encoder<T>` annotation.
@@ -421,7 +421,7 @@ export type Ok<T> = { issues?: never; ok: true; value: T };
  */
 export type OneOrMoreDecodeResponse<T extends Decoder<unknown>> =
 	T extends Decoder<any, infer A, any, any>
-		? A extends Resolved<A>
+		? [A] extends [Resolved<A>]
 			? [A, ...A[]]
 			: Promise<[Resolved<A>, ...Resolved<A>[]]>
 		: never;
