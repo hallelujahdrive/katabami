@@ -586,6 +586,16 @@ describe("Encoder", () => {
 			>();
 		});
 
+		test("array input and output differ", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<Array<In>, Array<Out>> => array(encoded);
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<Array<string>, Array<number>>
+			>();
+		});
+
 		test("map", () => {
 			const fixed = <T>(encoded: Encoder<T>) =>
 				map<Resolved<T>, [Encoder<T>]>((value) => value, encoded);
@@ -614,6 +624,16 @@ describe("Encoder", () => {
 			>();
 		});
 
+		test("object input and output differ", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<{ foo: In }, { foo: Out }> => object({ foo: encoded });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<{ foo: string }, { foo: number }>
+			>();
+		});
+
 		test("tuple", () => {
 			const fixed = <T>(encoded: Encoder<T>) =>
 				tuple<[T, "foo"]>(encoded, literal("foo"));
@@ -625,6 +645,16 @@ describe("Encoder", () => {
 			>();
 			expectTypeOf<ReturnType<typeof inferred<number>>>().toEqualTypeOf<
 				Encoder<[number, "foo"]>
+			>();
+		});
+
+		test("tuple input and output differ", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<[In], [Out]> => tuple(encoded);
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<[string], [number]>
 			>();
 		});
 
@@ -640,6 +670,16 @@ describe("Encoder", () => {
 			expectTypeOf<ReturnType<typeof inferred<number>>>().toEqualTypeOf<
 				Encoder<"foo" | number>
 			>();
+		});
+
+		test("union input and output differ", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<"foo" | In, "foo" | Out> => union(literal("foo"), encoded);
+
+			expectTypeOf<
+				ReturnType<typeof inferred<string & {}, number>>
+			>().toEqualTypeOf<Encoder<"foo" | (string & {}), "foo" | number>>();
 		});
 	});
 });
