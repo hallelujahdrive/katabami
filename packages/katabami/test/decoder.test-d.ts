@@ -87,6 +87,16 @@ describe("Decoder", () => {
 				Decoder<Array<number>>
 			>();
 		});
+
+		test("input and output differ", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<In, Out>,
+			): Decoder<Array<In>, Array<Out>> => array(decoder);
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Decoder<Array<string>, Array<number>>
+			>();
+		});
 	});
 
 	describe("at", () => {
@@ -623,6 +633,16 @@ describe("Decoder", () => {
 			>();
 		});
 
+		test("input and output differ", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<In, Out>,
+			): Decoder<{ foo: In }, { foo: Out }> => object({ foo: decoder });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Decoder<{ foo: string }, { foo: number }>
+			>();
+		});
+
 		test("optional field may be omitted from the input", () => {
 			const _decoder = object({
 				num: number(),
@@ -949,6 +969,16 @@ describe("Decoder", () => {
 			>();
 		});
 
+		test("input and output differ", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<In, Out>,
+			): Decoder<[In], [Out]> => tuple(decoder);
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Decoder<[string], [number]>
+			>();
+		});
+
 		test("has promise", () => {
 			const _decoder = tuple(
 				literal("foo").andThen((value) => {
@@ -992,6 +1022,16 @@ describe("Decoder", () => {
 			expectTypeOf<ReturnType<typeof inferred<number>>>().toEqualTypeOf<
 				Decoder<"foo" | number>
 			>();
+		});
+
+		test("input and output differ", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<In, Out>,
+			): Decoder<"foo" | In, "foo" | Out> => union(literal("foo"), decoder);
+
+			expectTypeOf<
+				ReturnType<typeof inferred<string & {}, number>>
+			>().toEqualTypeOf<Decoder<"foo" | (string & {}), "foo" | number>>();
 		});
 
 		test("has promise", () => {

@@ -1822,6 +1822,9 @@ const decodeUnionFunc =
 export function array<T, D extends IDecoder<T, T>>(
 	decoder: D & DefaultSyncDecoder<D>,
 ): IDecoder<Array<T>>;
+export function array<In, Out, D extends IDecoder<In, Out>>(
+	decoder: D & DefaultIssueDecoder<D>,
+): IDecoder<Array<In>, Array<Out>>;
 export function array<T, U extends IDecoder<any, T, any, any> = IDecoder<T>>(
 	decoder: U,
 ): IDecoder<
@@ -2215,6 +2218,13 @@ type DecoderWithOutput<
 	Out,
 > = [DecoderOutputOf<D>] extends [Out] ? D : IDecoder<DecoderInput<D>, Out>;
 
+type DefaultIssueDecoder<D> =
+	D extends IDecoder<any, infer Out, infer I, infer SchemaAsync>
+		? [I, IssuesFor<Out>, SchemaAsync] extends [IssuesFor<Out>, I, false]
+			? D
+			: never
+		: never;
+
 type DefaultSyncDecoder<D> =
 	D extends IDecoder<infer In, infer Out, infer I, infer SchemaAsync>
 		? [In, Out, I, IssuesFor<Out>, SchemaAsync] extends [
@@ -2308,6 +2318,12 @@ export function object<
 >(decoders: { [K in keyof U]: U[K] & DefaultSyncDecoder<U[K]> }): IDecoder<{
 	[K in keyof U]-?: DecoderOutputOf<U[K]>;
 }>;
+export function object<
+	U extends Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>,
+>(decoders: { [K in keyof U]: U[K] & DefaultIssueDecoder<U[K]> }): IDecoder<
+	{ [K in keyof U]-?: DecoderInput<U[K]> },
+	{ [K in keyof U]-?: DecoderOutputOf<U[K]> }
+>;
 export function object<
 	T extends Record<string, unknown>,
 	U extends ObjectDecoders<T> = ObjectDecoders<T>,
@@ -2594,6 +2610,9 @@ export function tuple<A, B, D extends IDecoder<A, A>>(
 	first: DefaultSyncDecoder<D> extends never ? never : D,
 	second: IDecoder<B, B, CodecIssue, boolean>,
 ): IDecoder<[A, B]>;
+export function tuple<In, Out, D extends IDecoder<In, Out>>(
+	decoder: D & DefaultIssueDecoder<D>,
+): IDecoder<[In], [Out]>;
 export function tuple<
 	T extends unknown[],
 	U extends Array<IDecoder<unknown>> | TupleDecoders<T> = TupleDecoders<T>,
@@ -2638,6 +2657,16 @@ export function union<
 	first: A & (DefaultSyncDecoder<A> extends never ? never : unknown),
 	second: B,
 ): IDecoder<DecoderOutputOf<A> | DecoderOutputOf<B>>;
+export function union<
+	A extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+	B extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	first: A,
+	second: B & DefaultIssueDecoder<B>,
+): IDecoder<
+	DecoderInput<A> | DecoderInput<B>,
+	DecoderOutputOf<A> | DecoderOutputOf<B>
+>;
 export function union<
 	T,
 	U extends Array<IDecoder<unknown>> | UnionDecoders<T> = UnionDecoders<T>,

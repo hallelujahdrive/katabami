@@ -170,6 +170,13 @@ type AtShapeKey<In, Out> =
 			: never
 		: never;
 
+type DefaultIssueEncoder<D> =
+	D extends Encoder<infer In, any, infer I, infer SchemaAsync>
+		? [I, IssuesFor<In>, SchemaAsync] extends [IssuesFor<In>, I, false]
+			? D
+			: never
+		: never;
+
 type DefaultSyncEncoder<D> =
 	D extends Encoder<infer In, infer Out, infer I, infer SchemaAsync>
 		? [In, Out, I, IssuesFor<In>, SchemaAsync] extends [
@@ -322,6 +329,9 @@ type SyncTupleEncoders<T extends readonly unknown[]> = T extends readonly [
  * Creates an encoder for an array.
  */
 export function array<T>(encoder: Encoder<T, T>): Encoder<Array<T>>;
+export function array<In, Out, D extends Encoder<In, Out>>(
+	encoder: D & DefaultIssueEncoder<D>,
+): Encoder<Array<In>, Array<Out>>;
 export function array<
 	T,
 	E extends Encoder<any, T, CodecIssue, boolean> = Encoder<T>,
@@ -698,6 +708,12 @@ export function object<
 	[K in keyof U]-?: EncoderOutputOf<U[K]>;
 }>;
 export function object<
+	U extends Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>,
+>(encoders: { [K in keyof U]: U[K] & DefaultIssueEncoder<U[K]> }): Encoder<
+	{ [K in keyof U]-?: EncoderInput<U[K]> },
+	{ [K in keyof U]-?: EncoderOutputOf<U[K]> }
+>;
+export function object<
 	T extends Record<string, unknown>,
 	U extends ObjectEncoders<T>,
 >(encoders: U): ObjectEncoder<U>;
@@ -850,6 +866,9 @@ export function tuple<A, B, D extends Encoder<A, A>>(
 	first: DefaultSyncEncoder<D> extends never ? never : D,
 	second: Encoder<B, B, CodecIssue, boolean>,
 ): Encoder<[A, B]>;
+export function tuple<In, Out, D extends Encoder<In, Out>>(
+	encoder: D & DefaultIssueEncoder<D>,
+): Encoder<[In], [Out]>;
 export function tuple<
 	const U extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 >(
@@ -901,6 +920,16 @@ export function union<
 	first: A & (DefaultSyncEncoder<A> extends never ? never : unknown),
 	second: B,
 ): Encoder<EncoderOutputOf<A> | EncoderOutputOf<B>>;
+export function union<
+	A extends Encoder<unknown, unknown, CodecIssue, boolean>,
+	B extends Encoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	first: A,
+	second: B & DefaultIssueEncoder<B>,
+): Encoder<
+	EncoderInput<A> | EncoderInput<B>,
+	EncoderOutputOf<A> | EncoderOutputOf<B>
+>;
 export function union<
 	const U extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 >(
