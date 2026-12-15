@@ -570,7 +570,18 @@ describe("Encoder", () => {
 	});
 
 	describe("generic", () => {
-		const { array, literal, map, number, object, tuple, union } = encoder;
+		const {
+			array,
+			literal,
+			map,
+			nullable,
+			number,
+			object,
+			oneOrMore,
+			optional,
+			tuple,
+			union,
+		} = encoder;
 
 		test("array", () => {
 			const fixed = <T>(encoded: Encoder<T>) => array<T>(encoded);
@@ -634,6 +645,28 @@ describe("Encoder", () => {
 			>();
 		});
 
+		test("array field keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<{ foo: In[] }, { foo: Out[] }> =>
+				object({ foo: array(encoded) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<{ foo: string[] }, { foo: number[] }>
+			>();
+		});
+
+		test("tuple field keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<{ foo: [In] }, { foo: [Out] }> =>
+				object({ foo: tuple(encoded) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<{ foo: [string] }, { foo: [number] }>
+			>();
+		});
+
 		test("tuple", () => {
 			const fixed = <T>(encoded: Encoder<T>) =>
 				tuple<[T, "foo"]>(encoded, literal("foo"));
@@ -680,6 +713,120 @@ describe("Encoder", () => {
 			expectTypeOf<
 				ReturnType<typeof inferred<string & {}, number>>
 			>().toEqualTypeOf<Encoder<"foo" | (string & {}), "foo" | number>>();
+		});
+
+		test("split encoder comes first", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<"foo" | In, "foo" | Out> => union(encoded, literal("foo"));
+
+			expectTypeOf<
+				ReturnType<typeof inferred<string & {}, number>>
+			>().toEqualTypeOf<Encoder<"foo" | (string & {}), "foo" | number>>();
+		});
+
+		test("identity keeps separate input and output", () => {
+			const inferred = <In, Out>(encoded: Encoder<In, Out>): Encoder<In, Out> =>
+				map((value) => value, encoded);
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<string, number>
+			>();
+		});
+
+		test("oneOrMore input and output differ", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<[In, ...In[]], [Out, ...Out[]]> => oneOrMore(encoded);
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<[string, ...string[]], [number, ...number[]]>
+			>();
+		});
+
+		test("optional input and output differ", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<In | null | undefined, Out | undefined> => optional(encoded);
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<null | string | undefined, number | undefined>
+			>();
+		});
+
+		test("nullable input and output differ", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<In | null, null | Out> => nullable(encoded);
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<null | string, null | number>
+			>();
+		});
+
+		test("tuple second element keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<[In, "foo"], [Out, "foo"]> => tuple(encoded, literal("foo"));
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<[string, "foo"], [number, "foo"]>
+			>();
+		});
+
+		test("tuple elements keep separate input and output", () => {
+			const inferred = <A, B, C, D>(
+				left: Encoder<A, B>,
+				right: Encoder<C, D>,
+			): Encoder<[A, C], [B, D]> => tuple(left, right);
+
+			expectTypeOf<
+				ReturnType<typeof inferred<string, boolean, number, bigint>>
+			>().toEqualTypeOf<Encoder<[string, number], [boolean, bigint]>>();
+		});
+
+		test("oneOrMore field keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<{ foo: [In, ...In[]] }, { foo: [Out, ...Out[]] }> =>
+				object({ foo: oneOrMore(encoded) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<{ foo: [string, ...string[]] }, { foo: [number, ...number[]] }>
+			>();
+		});
+
+		test("optional field keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<{ foo: In | null | undefined }, { foo: Out | undefined }> =>
+				object({ foo: optional(encoded) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<{ foo: null | string | undefined }, { foo: number | undefined }>
+			>();
+		});
+
+		test("nullable field keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<{ foo: In | null }, { foo: null | Out }> =>
+				object({ foo: nullable(encoded) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<{ foo: null | string }, { foo: null | number }>
+			>();
+		});
+
+		test("tuple pair field keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<{ foo: [In, "foo"] }, { foo: [Out, "foo"] }> =>
+				object({ foo: tuple(encoded, literal("foo")) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<{ foo: [string, "foo"] }, { foo: [number, "foo"] }>
+			>();
 		});
 	});
 });

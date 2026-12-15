@@ -386,6 +386,15 @@ describe("Decoder", () => {
 			>();
 		});
 
+		test("identity keeps separate input and output", () => {
+			const inferred = <In, Out>(decoder: Decoder<In, Out>): Decoder<In, Out> =>
+				map((value) => value, decoder);
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Decoder<string, number>
+			>();
+		});
+
 		test("has promise map function", () => {
 			const _decoder = map(
 				async (foo, bar) => {
@@ -419,6 +428,16 @@ describe("Decoder", () => {
 
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<null | number>();
 				assertType<Decoder<null | number>>(_decoder);
+			});
+
+			test("input and output differ", () => {
+				const inferred = <In, Out>(
+					decoder: Decoder<In, Out>,
+				): Decoder<In | null, null | Out> => nullable(decoder);
+
+				expectTypeOf<
+					ReturnType<typeof inferred<string, number>>
+				>().toEqualTypeOf<Decoder<null | string, null | number>>();
 			});
 		});
 
@@ -643,6 +662,72 @@ describe("Decoder", () => {
 			>();
 		});
 
+		test("array field keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<In, Out>,
+			): Decoder<{ foo: In[] }, { foo: Out[] }> =>
+				object({ foo: array(decoder) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Decoder<{ foo: string[] }, { foo: number[] }>
+			>();
+		});
+
+		test("tuple field keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<In, Out>,
+			): Decoder<{ foo: [In] }, { foo: [Out] }> =>
+				object({ foo: tuple(decoder) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Decoder<{ foo: [string] }, { foo: [number] }>
+			>();
+		});
+
+		test("oneOrMore field keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<In, Out>,
+			): Decoder<{ foo: [In, ...In[]] }, { foo: [Out, ...Out[]] }> =>
+				object({ foo: oneOrMore(decoder) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Decoder<{ foo: [string, ...string[]] }, { foo: [number, ...number[]] }>
+			>();
+		});
+
+		test("optional value keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<In, Out>,
+			): Decoder<{ foo: In | undefined }, { foo: Out | undefined }> =>
+				object({ foo: optional(decoder) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Decoder<{ foo: string | undefined }, { foo: number | undefined }>
+			>();
+		});
+
+		test("nullable field keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<In, Out>,
+			): Decoder<{ foo: In | null }, { foo: null | Out }> =>
+				object({ foo: nullable(decoder) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Decoder<{ foo: null | string }, { foo: null | number }>
+			>();
+		});
+
+		test("tuple pair field keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<In, Out>,
+			): Decoder<{ foo: [In, "foo"] }, { foo: [Out, "foo"] }> =>
+				object({ foo: tuple(decoder, literal("foo")) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Decoder<{ foo: [string, "foo"] }, { foo: [number, "foo"] }>
+			>();
+		});
+
 		test("optional field may be omitted from the input", () => {
 			const _decoder = object({
 				num: number(),
@@ -692,6 +777,16 @@ describe("Decoder", () => {
 				Promise<[number, ...number[]]>
 			>();
 		});
+
+		test("input and output differ", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<In, Out>,
+			): Decoder<[In, ...In[]], [Out, ...Out[]]> => oneOrMore(decoder);
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Decoder<[string, ...string[]], [number, ...number[]]>
+			>();
+		});
 	});
 
 	describe("optional", () => {
@@ -718,6 +813,16 @@ describe("Decoder", () => {
 					number | undefined
 				>();
 				assertType<Decoder<number | undefined>>(_decoder);
+			});
+
+			test("input and output differ", () => {
+				const inferred = <In, Out>(
+					decoder: Decoder<In, Out>,
+				): Decoder<In | undefined, Out | undefined> => optional(decoder);
+
+				expectTypeOf<
+					ReturnType<typeof inferred<string, number>>
+				>().toEqualTypeOf<Decoder<string | undefined, number | undefined>>();
 			});
 		});
 
@@ -979,6 +1084,27 @@ describe("Decoder", () => {
 			>();
 		});
 
+		test("second element keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<In, Out>,
+			): Decoder<[In, "foo"], [Out, "foo"]> => tuple(decoder, literal("foo"));
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Decoder<[string, "foo"], [number, "foo"]>
+			>();
+		});
+
+		test("two elements keep separate input and output", () => {
+			const inferred = <A, B, C, D>(
+				left: Decoder<A, B>,
+				right: Decoder<C, D>,
+			): Decoder<[A, C], [B, D]> => tuple(left, right);
+
+			expectTypeOf<
+				ReturnType<typeof inferred<string, number, boolean, bigint>>
+			>().toEqualTypeOf<Decoder<[string, boolean], [number, bigint]>>();
+		});
+
 		test("has promise", () => {
 			const _decoder = tuple(
 				literal("foo").andThen((value) => {
@@ -1028,6 +1154,16 @@ describe("Decoder", () => {
 			const inferred = <In, Out>(
 				decoder: Decoder<In, Out>,
 			): Decoder<"foo" | In, "foo" | Out> => union(literal("foo"), decoder);
+
+			expectTypeOf<
+				ReturnType<typeof inferred<string & {}, number>>
+			>().toEqualTypeOf<Decoder<"foo" | (string & {}), "foo" | number>>();
+		});
+
+		test("split decoder comes first", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<In, Out>,
+			): Decoder<"foo" | In, "foo" | Out> => union(decoder, literal("foo"));
 
 			expectTypeOf<
 				ReturnType<typeof inferred<string & {}, number>>
