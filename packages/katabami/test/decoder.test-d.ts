@@ -63,6 +63,15 @@ describe("Decoder", () => {
 				Promise<Array<number>>
 			>();
 		});
+
+		test("union", () => {
+			const _decoder = array(union(string(), number()));
+
+			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<
+				Array<number | string>
+			>();
+			assertType<Decoder<Array<number | string>>>(_decoder);
+		});
 	});
 
 	describe("at", () => {
