@@ -643,6 +643,28 @@ describe("Decoder", () => {
 			>();
 		});
 
+		test("array field keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<In, Out>,
+			): Decoder<{ foo: In[] }, { foo: Out[] }> =>
+				object({ foo: array(decoder) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Decoder<{ foo: string[] }, { foo: number[] }>
+			>();
+		});
+
+		test("tuple field keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<In, Out>,
+			): Decoder<{ foo: [In] }, { foo: [Out] }> =>
+				object({ foo: tuple(decoder) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Decoder<{ foo: [string] }, { foo: [number] }>
+			>();
+		});
+
 		test("optional field may be omitted from the input", () => {
 			const _decoder = object({
 				num: number(),

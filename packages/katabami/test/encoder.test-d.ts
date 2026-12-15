@@ -634,6 +634,28 @@ describe("Encoder", () => {
 			>();
 		});
 
+		test("array field keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<{ foo: In[] }, { foo: Out[] }> =>
+				object({ foo: array(encoded) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<{ foo: string[] }, { foo: number[] }>
+			>();
+		});
+
+		test("tuple field keeps separate input and output", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<{ foo: [In] }, { foo: [Out] }> =>
+				object({ foo: tuple(encoded) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<{ foo: [string] }, { foo: [number] }>
+			>();
+		});
+
 		test("tuple", () => {
 			const fixed = <T>(encoded: Encoder<T>) =>
 				tuple<[T, "foo"]>(encoded, literal("foo"));

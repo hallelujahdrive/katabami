@@ -329,9 +329,9 @@ type SyncTupleEncoders<T extends readonly unknown[]> = T extends readonly [
  * Creates an encoder for an array.
  */
 export function array<T>(encoder: Encoder<T, T>): Encoder<Array<T>>;
-export function array<In, Out, D extends Encoder<In, Out>>(
+export function array<D extends Encoder<unknown, unknown, CodecIssue, boolean>>(
 	encoder: D & DefaultIssueEncoder<D>,
-): Encoder<Array<In>, Array<Out>>;
+): Encoder<Array<EncoderInput<D>>, Array<EncoderOutputOf<D>>>;
 export function array<
 	T,
 	E extends Encoder<any, T, CodecIssue, boolean> = Encoder<T>,
@@ -866,9 +866,9 @@ export function tuple<A, B, D extends Encoder<A, A>>(
 	first: DefaultSyncEncoder<D> extends never ? never : D,
 	second: Encoder<B, B, CodecIssue, boolean>,
 ): Encoder<[A, B]>;
-export function tuple<In, Out, D extends Encoder<In, Out>>(
+export function tuple<D extends Encoder<unknown, unknown, CodecIssue, boolean>>(
 	encoder: D & DefaultIssueEncoder<D>,
-): Encoder<[In], [Out]>;
+): Encoder<[EncoderInput<D>], [EncoderOutputOf<D>]>;
 export function tuple<
 	const U extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 >(

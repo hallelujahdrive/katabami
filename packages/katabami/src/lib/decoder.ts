@@ -1822,9 +1822,11 @@ const decodeUnionFunc =
 export function array<T, D extends IDecoder<T, T>>(
 	decoder: D & DefaultSyncDecoder<D>,
 ): IDecoder<Array<T>>;
-export function array<In, Out, D extends IDecoder<In, Out>>(
+export function array<
+	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
 	decoder: D & DefaultIssueDecoder<D>,
-): IDecoder<Array<In>, Array<Out>>;
+): IDecoder<Array<DecoderInput<D>>, Array<DecoderOutputOf<D>>>;
 export function array<T, U extends IDecoder<any, T, any, any> = IDecoder<T>>(
 	decoder: U,
 ): IDecoder<
@@ -2610,9 +2612,11 @@ export function tuple<A, B, D extends IDecoder<A, A>>(
 	first: DefaultSyncDecoder<D> extends never ? never : D,
 	second: IDecoder<B, B, CodecIssue, boolean>,
 ): IDecoder<[A, B]>;
-export function tuple<In, Out, D extends IDecoder<In, Out>>(
+export function tuple<
+	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
 	decoder: D & DefaultIssueDecoder<D>,
-): IDecoder<[In], [Out]>;
+): IDecoder<[DecoderInput<D>], [DecoderOutputOf<D>]>;
 export function tuple<
 	T extends unknown[],
 	U extends Array<IDecoder<unknown>> | TupleDecoders<T> = TupleDecoders<T>,
