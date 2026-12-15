@@ -637,6 +637,10 @@ export function map<T, D extends Encoder<T, T>>(
 	mapFunc: (value: T) => T,
 	encoder: D & DefaultSyncEncoder<D>,
 ): Encoder<T>;
+export function map<D extends Encoder<unknown, unknown, CodecIssue, boolean>>(
+	mapFunc: (value: EncoderOutputOf<D>) => EncoderOutputOf<D>,
+	encoder: D & DefaultIssueEncoder<D>,
+): Encoder<EncoderInput<D>, EncoderOutputOf<D>>;
 export function map<
 	T,
 	const U extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
@@ -666,6 +670,11 @@ export function map(
  * Encodes the inner value or null.
  */
 export function nullable<
+	D extends Encoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	encoder: D & DefaultIssueEncoder<D>,
+): Encoder<EncoderInput<D> | null, EncoderOutputOf<D> | null>;
+export function nullable<
 	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 >(
 	encoder: E,
@@ -674,8 +683,11 @@ export function nullable<
 	NullableEncodeResponse<EncoderOutput<E>>,
 	E extends Encoder<unknown, unknown, infer I, boolean> ? I : never,
 	SchemaAsyncOfEncoder<E>
-> {
-	return asEncoder(decodeNullable(encoder as never));
+>;
+export function nullable(
+	encoder: Encoder<unknown, unknown, CodecIssue, boolean>,
+) {
+	return asEncoder(decodeNullable(encoder as never)) as any;
 }
 
 /**
@@ -744,6 +756,14 @@ export function oneOrMore<T, D extends Encoder<T, T>>(
 	encoder: D & DefaultSyncEncoder<D>,
 ): Encoder<[T, ...Array<T>]>;
 export function oneOrMore<
+	D extends Encoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	encoder: D & DefaultIssueEncoder<D>,
+): Encoder<
+	[EncoderInput<D>, ...Array<EncoderInput<D>>],
+	[EncoderOutputOf<D>, ...Array<EncoderOutputOf<D>>]
+>;
+export function oneOrMore<
 	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 >(
 	encoder: E,
@@ -778,6 +798,11 @@ export function oneOrMore(encoder: Encoder<any, any, any, any>) {
  * `Input` may be `unknown` when the value is not yet checked. The inner encoder
  * is then checked by output only.
  */
+export function optional<
+	D extends Encoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	encoder: D & DefaultIssueEncoder<D>,
+): Encoder<EncoderInput<D> | null | undefined, EncoderOutputOf<D> | undefined>;
 export function optional<
 	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 >(
@@ -862,13 +887,46 @@ export function succeed<T>(value: T): Encoder<unknown, T, never> {
 export function tuple<const T extends readonly unknown[] = never>(
 	...encoders: [T] extends [never] ? never : SyncTupleEncoders<NoInfer<T>>
 ): Encoder<NoInfer<T>>;
-export function tuple<A, B, D extends Encoder<A, A>>(
-	first: DefaultSyncEncoder<D> extends never ? never : D,
-	second: Encoder<B, B, CodecIssue, boolean>,
-): Encoder<[A, B]>;
+export function tuple<
+	A extends Encoder<
+		EncoderOutputOf<A>,
+		EncoderOutputOf<A>,
+		CodecIssue,
+		boolean
+	>,
+	B extends Encoder<
+		EncoderOutputOf<B>,
+		EncoderOutputOf<B>,
+		CodecIssue,
+		boolean
+	>,
+>(
+	first: A & (DefaultSyncEncoder<A> extends never ? never : unknown),
+	second: B,
+): Encoder<[EncoderOutputOf<A>, EncoderOutputOf<B>]>;
 export function tuple<D extends Encoder<unknown, unknown, CodecIssue, boolean>>(
 	encoder: D & DefaultIssueEncoder<D>,
 ): Encoder<[EncoderInput<D>], [EncoderOutputOf<D>]>;
+export function tuple<
+	A extends Encoder<unknown, unknown, CodecIssue, boolean>,
+	B extends Encoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	first: A & DefaultIssueEncoder<A>,
+	second: B,
+): Encoder<
+	[EncoderInput<A>, EncoderInput<B>],
+	[EncoderOutputOf<A>, EncoderOutputOf<B>]
+>;
+export function tuple<
+	A extends Encoder<unknown, unknown, CodecIssue, boolean>,
+	B extends Encoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	first: A,
+	second: B & DefaultIssueEncoder<B>,
+): Encoder<
+	[EncoderInput<A>, EncoderInput<B>],
+	[EncoderOutputOf<A>, EncoderOutputOf<B>]
+>;
 export function tuple<
 	const U extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 >(
@@ -920,6 +978,16 @@ export function union<
 	first: A & (DefaultSyncEncoder<A> extends never ? never : unknown),
 	second: B,
 ): Encoder<EncoderOutputOf<A> | EncoderOutputOf<B>>;
+export function union<
+	A extends Encoder<unknown, unknown, CodecIssue, boolean>,
+	B extends Encoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	first: A & DefaultIssueEncoder<A>,
+	second: B,
+): Encoder<
+	EncoderInput<A> | EncoderInput<B>,
+	EncoderOutputOf<A> | EncoderOutputOf<B>
+>;
 export function union<
 	A extends Encoder<unknown, unknown, CodecIssue, boolean>,
 	B extends Encoder<unknown, unknown, CodecIssue, boolean>,

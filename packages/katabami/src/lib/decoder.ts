@@ -2130,6 +2130,10 @@ export function map<T, D extends IDecoder<T, T>>(
 	mapFunc: (value: T) => T,
 	decoder: D & DefaultSyncDecoder<D>,
 ): IDecoder<T>;
+export function map<D extends IDecoder<unknown, unknown, CodecIssue, boolean>>(
+	mapFunc: (value: DecoderOutputOf<D>) => DecoderOutputOf<D>,
+	decoder: D & DefaultIssueDecoder<D>,
+): IDecoder<DecoderInput<D>, DecoderOutputOf<D>>;
 export function map<
 	T,
 	U extends Array<IDecoder<unknown>> = Array<IDecoder<unknown>>,
@@ -2164,6 +2168,11 @@ export function map(
  * @returns {IDecoder<NullableDecodeResponse<T>, NullableDecodeResponse<T>, I>} A decoder that accepts either the original value or null.
  */
 export function nullable<
+	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	decoder: D & DefaultIssueDecoder<D>,
+): IDecoder<DecoderInput<D> | null, DecoderOutputOf<D> | null>;
+export function nullable<
 	T,
 	I extends CodecIssue = Issues,
 	SchemaAsync extends boolean = false,
@@ -2174,7 +2183,12 @@ export function nullable<
 	NullableDecodeResponse<T>,
 	I,
 	SchemaAsync
-> {
+>;
+export function nullable<
+	T,
+	I extends CodecIssue = Issues,
+	SchemaAsync extends boolean = false,
+>(decoder: IDecoder<any, T, I, SchemaAsync>) {
 	return new Codec<NullableDecodeResponse<T>, I, SchemaAsync>(
 		(value) => {
 			if (value === null)
@@ -2190,7 +2204,7 @@ export function nullable<
 		undefined,
 		nullableSchemaDescriptor(decoder),
 		isDecoderAsync(decoder),
-	);
+	) as any;
 }
 
 /**
@@ -2369,6 +2383,14 @@ export function oneOrMore<T, D extends IDecoder<T, T>>(
 	decoder: D & DefaultSyncDecoder<D>,
 ): IDecoder<[T, ...Array<T>]>;
 export function oneOrMore<
+	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	decoder: D & DefaultIssueDecoder<D>,
+): IDecoder<
+	[DecoderInput<D>, ...Array<DecoderInput<D>>],
+	[DecoderOutputOf<D>, ...Array<DecoderOutputOf<D>>]
+>;
+export function oneOrMore<
 	T,
 	U extends IDecoder<any, T, any, any> = IDecoder<T>,
 >(
@@ -2412,6 +2434,11 @@ export function oneOrMore(decoder: IDecoder<any, any, any, any>) {
  * is then checked by output only.
  * One type argument still names the inner output: `optional<number>(number())`.
  */
+export function optional<
+	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	decoder: D & DefaultIssueDecoder<D>,
+): IDecoder<DecoderInput<D> | undefined, DecoderOutputOf<D> | undefined>;
 export function optional<
 	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
 >(
@@ -2608,15 +2635,48 @@ export function succeed<T>(value: T): IDecoder<T, T, never> {
 export function tuple<const T extends readonly unknown[] = never>(
 	...decoders: [T] extends [never] ? never : SyncTupleDecoders<NoInfer<T>>
 ): IDecoder<NoInfer<T>>;
-export function tuple<A, B, D extends IDecoder<A, A>>(
-	first: DefaultSyncDecoder<D> extends never ? never : D,
-	second: IDecoder<B, B, CodecIssue, boolean>,
-): IDecoder<[A, B]>;
+export function tuple<
+	A extends IDecoder<
+		DecoderOutputOf<A>,
+		DecoderOutputOf<A>,
+		CodecIssue,
+		boolean
+	>,
+	B extends IDecoder<
+		DecoderOutputOf<B>,
+		DecoderOutputOf<B>,
+		CodecIssue,
+		boolean
+	>,
+>(
+	first: A & (DefaultSyncDecoder<A> extends never ? never : unknown),
+	second: B,
+): IDecoder<[DecoderOutputOf<A>, DecoderOutputOf<B>]>;
 export function tuple<
 	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
 >(
 	decoder: D & DefaultIssueDecoder<D>,
 ): IDecoder<[DecoderInput<D>], [DecoderOutputOf<D>]>;
+export function tuple<
+	A extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+	B extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	first: A & DefaultIssueDecoder<A>,
+	second: B,
+): IDecoder<
+	[DecoderInput<A>, DecoderInput<B>],
+	[DecoderOutputOf<A>, DecoderOutputOf<B>]
+>;
+export function tuple<
+	A extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+	B extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	first: A,
+	second: B & DefaultIssueDecoder<B>,
+): IDecoder<
+	[DecoderInput<A>, DecoderInput<B>],
+	[DecoderOutputOf<A>, DecoderOutputOf<B>]
+>;
 export function tuple<
 	T extends unknown[],
 	U extends Array<IDecoder<unknown>> | TupleDecoders<T> = TupleDecoders<T>,
@@ -2661,6 +2721,16 @@ export function union<
 	first: A & (DefaultSyncDecoder<A> extends never ? never : unknown),
 	second: B,
 ): IDecoder<DecoderOutputOf<A> | DecoderOutputOf<B>>;
+export function union<
+	A extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+	B extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	first: A & DefaultIssueDecoder<A>,
+	second: B,
+): IDecoder<
+	DecoderInput<A> | DecoderInput<B>,
+	DecoderOutputOf<A> | DecoderOutputOf<B>
+>;
 export function union<
 	A extends IDecoder<unknown, unknown, CodecIssue, boolean>,
 	B extends IDecoder<unknown, unknown, CodecIssue, boolean>,
