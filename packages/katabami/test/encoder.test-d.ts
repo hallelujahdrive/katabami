@@ -2,6 +2,7 @@ import { assertType, describe, expectTypeOf, test } from "vitest";
 import {
 	type Encoder,
 	type Infer,
+	type Resolved,
 	type StandardSchemaV1,
 	decoder,
 	encoder,
@@ -566,5 +567,79 @@ describe("Encoder", () => {
 		expectTypeOf(encoder.boolean()).not.toExtend<
 			Parameters<typeof encoder.record>[0]
 		>();
+	});
+
+	describe("generic", () => {
+		const { array, literal, map, number, object, tuple, union } = encoder;
+
+		test("array", () => {
+			const fixed = <T>(encoded: Encoder<T>) => array<T>(encoded);
+			const inferred = <T>(encoded: Encoder<T>): Encoder<Array<T>> =>
+				array(encoded);
+
+			expectTypeOf<Infer<ReturnType<typeof fixed<number>>>>().toEqualTypeOf<
+				Array<number>
+			>();
+			assertType<Encoder<Array<number>>>(fixed(number()));
+			expectTypeOf<ReturnType<typeof inferred<number>>>().toEqualTypeOf<
+				Encoder<Array<number>>
+			>();
+		});
+
+		test("map", () => {
+			const fixed = <T>(encoded: Encoder<T>) =>
+				map<Resolved<T>, [Encoder<T>]>((value) => value, encoded);
+			const inferred = <T>(encoded: Encoder<T>): Encoder<T> =>
+				map((value) => value, encoded);
+
+			expectTypeOf<ReturnType<typeof inferred<number>>>().toEqualTypeOf<
+				Encoder<number>
+			>();
+			expectTypeOf<ReturnType<typeof fixed<number>>>().toEqualTypeOf<
+				Encoder<number>
+			>();
+		});
+
+		test("object", () => {
+			const fixed = <T>(encoded: Encoder<T>) =>
+				object<{ foo: T }>({ foo: encoded });
+			const inferred = <T>(encoded: Encoder<T>): Encoder<{ foo: T }> =>
+				object({ foo: encoded });
+
+			expectTypeOf<ReturnType<typeof fixed<number>>>().toEqualTypeOf<
+				Encoder<{ foo: number }>
+			>();
+			expectTypeOf<ReturnType<typeof inferred<number>>>().toEqualTypeOf<
+				Encoder<{ foo: number }>
+			>();
+		});
+
+		test("tuple", () => {
+			const fixed = <T>(encoded: Encoder<T>) =>
+				tuple<[T, "foo"]>(encoded, literal("foo"));
+			const inferred = <T>(encoded: Encoder<T>): Encoder<[T, "foo"]> =>
+				tuple(encoded, literal("foo"));
+
+			expectTypeOf<ReturnType<typeof fixed<number>>>().toEqualTypeOf<
+				Encoder<[number, "foo"]>
+			>();
+			expectTypeOf<ReturnType<typeof inferred<number>>>().toEqualTypeOf<
+				Encoder<[number, "foo"]>
+			>();
+		});
+
+		test("union", () => {
+			const fixed = <T>(encoded: Encoder<T>) =>
+				union<"foo" | T>(literal("foo"), encoded);
+			const inferred = <T>(encoded: Encoder<T>): Encoder<"foo" | T> =>
+				union(encoded, literal("foo"));
+
+			expectTypeOf<ReturnType<typeof fixed<number>>>().toEqualTypeOf<
+				Encoder<"foo" | number>
+			>();
+			expectTypeOf<ReturnType<typeof inferred<number>>>().toEqualTypeOf<
+				Encoder<"foo" | number>
+			>();
+		});
 	});
 });

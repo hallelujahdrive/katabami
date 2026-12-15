@@ -1,4 +1,4 @@
-import type { Decoder, SchemaAsyncOf } from "../types/decoder";
+import type { Decoder, IssuesFor, SchemaAsyncOf } from "../types/decoder";
 import type {
 	ArrayEncodeIssues,
 	ArrayEncodeResponse,
@@ -170,6 +170,22 @@ type AtShapeKey<In, Out> =
 			: never
 		: never;
 
+type DefaultSyncEncoder<D> =
+	D extends Encoder<infer In, infer Out, infer I, infer SchemaAsync>
+		? [In, Out, I, IssuesFor<In>, SchemaAsync] extends [
+				Out,
+				In,
+				IssuesFor<In>,
+				I,
+				false,
+			]
+			? D
+			: never
+		: never;
+
+type EncoderOutputOf<E> =
+	E extends Encoder<any, infer Out, any, any> ? Out : never;
+
 type EncoderWithOutput<
 	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 	Out,
@@ -293,10 +309,23 @@ type PrependPath<Head extends string, Rest> = Rest extends readonly string[]
 	? [Head, ...Rest]
 	: never;
 
+type SyncTupleEncoders<T extends readonly unknown[]> = T extends readonly [
+	infer Head,
+	...infer Tail,
+]
+	? Tail extends readonly unknown[]
+		? [Encoder<any, Head, CodecIssue, boolean>, ...SyncTupleEncoders<Tail>]
+		: []
+	: [];
+
 /**
  * Creates an encoder for an array.
  */
-export function array<E extends Encoder<unknown, unknown, CodecIssue, boolean>>(
+export function array<T>(encoder: Encoder<T, T>): Encoder<Array<T>>;
+export function array<
+	T,
+	E extends Encoder<any, T, CodecIssue, boolean> = Encoder<T>,
+>(
 	encoder: E,
 ): Encoder<
 	Array<EncoderInput<E>>,
@@ -311,8 +340,9 @@ export function array<E extends Encoder<unknown, unknown, CodecIssue, boolean>>(
 		  >
 	>,
 	SchemaAsyncOfEncoder<E>
-> {
-	return asEncoder(decodeArray(encoder as never));
+>;
+export function array(encoder: Encoder<any, any, any, any>) {
+	return asEncoder(decodeArray(encoder as never)) as any;
 }
 
 const buildIndex = (
@@ -593,6 +623,10 @@ export function literal<const T extends Primitive>(
 /**
  * Runs every encoder on the same input, then combines the encoded values.
  */
+export function map<T, D extends Encoder<T, T>>(
+	mapFunc: (value: T) => T,
+	encoder: D & DefaultSyncEncoder<D>,
+): Encoder<T>;
 export function map<
 	T,
 	const U extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
@@ -608,10 +642,14 @@ export function map<
 			? true
 			: false
 		: false
-> {
+>;
+export function map(
+	mapFunc: (...args: never[]) => unknown,
+	...encoders: Array<Encoder<any, any, any, any>>
+) {
 	return asEncoder(
 		decodeMap(mapFunc as never, ...(encoders as unknown as never[])),
-	);
+	) as any;
 }
 
 /**
@@ -647,6 +685,18 @@ export function number(): Encoder<
  * `Input` may be `unknown` when the value is not yet checked. Field encoders
  * are then checked by output only.
  */
+export function object<T extends Record<string, unknown> = never>(
+	encoders: [T] extends [never]
+		? never
+		: T extends { [K in keyof T]-?: T[K] }
+			? { [K in keyof T]-?: Encoder<any, NoInfer<T[K]>, CodecIssue, boolean> }
+			: never,
+): Encoder<NoInfer<T>>;
+export function object<
+	U extends Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>,
+>(encoders: { [K in keyof U]: U[K] & DefaultSyncEncoder<U[K]> }): Encoder<{
+	[K in keyof U]-?: EncoderOutputOf<U[K]>;
+}>;
 export function object<
 	T extends Record<string, unknown>,
 	U extends ObjectEncoders<T>,
@@ -674,6 +724,9 @@ export function object(
 /**
  * Encodes a non-empty array.
  */
+export function oneOrMore<T, D extends Encoder<T, T>>(
+	encoder: D & DefaultSyncEncoder<D>,
+): Encoder<[T, ...Array<T>]>;
 export function oneOrMore<
 	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 >(
@@ -696,8 +749,9 @@ export function oneOrMore<
 		  >
 	>,
 	SchemaAsyncOfEncoder<E>
-> {
-	return asEncoder(decodeOneOrMore(encoder as never));
+>;
+export function oneOrMore(encoder: Encoder<any, any, any, any>) {
+	return asEncoder(decodeOneOrMore(encoder as never)) as any;
 }
 
 /**
@@ -789,6 +843,13 @@ export function succeed<T>(value: T): Encoder<unknown, T, never> {
 /**
  * Encodes a tuple.
  */
+export function tuple<const T extends readonly unknown[] = never>(
+	...encoders: [T] extends [never] ? never : SyncTupleEncoders<NoInfer<T>>
+): Encoder<NoInfer<T>>;
+export function tuple<A, B, D extends Encoder<A, A>>(
+	first: DefaultSyncEncoder<D> extends never ? never : D,
+	second: Encoder<B, B, CodecIssue, boolean>,
+): Encoder<[A, B]>;
 export function tuple<
 	const U extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 >(
@@ -815,13 +876,31 @@ export function tuple<
 			? true
 			: false
 		: false
-> {
-	return asEncoder(decodeTuple(...(encoders as unknown as never[])));
+>;
+export function tuple(...encoders: Array<Encoder<any, any, any, any>>) {
+	return asEncoder(decodeTuple(...(encoders as unknown as never[]))) as any;
 }
 
 /**
  * Encodes a value with the first encoder that accepts it.
  */
+export function union<
+	A extends Encoder<
+		EncoderOutputOf<A>,
+		EncoderOutputOf<A>,
+		CodecIssue,
+		boolean
+	>,
+	B extends Encoder<
+		EncoderOutputOf<B>,
+		EncoderOutputOf<B>,
+		CodecIssue,
+		boolean
+	>,
+>(
+	first: A & (DefaultSyncEncoder<A> extends never ? never : unknown),
+	second: B,
+): Encoder<EncoderOutputOf<A> | EncoderOutputOf<B>>;
 export function union<
 	const U extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],
 >(
@@ -835,8 +914,12 @@ export function union<
 			? true
 			: false
 		: false
-> {
-	return asEncoder(decodeUnion(...(encoders as unknown as never[])));
+>;
+export function union<T>(
+	...encoders: Array<Encoder<any, T, CodecIssue, boolean>>
+): Encoder<T>;
+export function union(...encoders: Array<Encoder<any, any, any, any>>) {
+	return asEncoder(decodeUnion(...(encoders as unknown as never[]))) as any;
 }
 
 /**

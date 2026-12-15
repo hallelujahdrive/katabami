@@ -10,6 +10,7 @@ import {
 	type StandardSchemaV1,
 	type UnionDecodeIssues,
 	decoder as katabamiDecoder,
+	type Resolved,
 } from "../src";
 
 const {
@@ -71,6 +72,20 @@ describe("Decoder", () => {
 				Array<number | string>
 			>();
 			assertType<Decoder<Array<number | string>>>(_decoder);
+		});
+
+		test("generic", () => {
+			const fixed = <T>(decoder: Decoder<T>) => array<T>(decoder);
+			const inferred = <T>(decoder: Decoder<T>): Decoder<Array<T>> =>
+				array(decoder);
+
+			expectTypeOf<Infer<ReturnType<typeof fixed<number>>>>().toEqualTypeOf<
+				Array<number>
+			>();
+			assertType<Decoder<Array<number>>>(fixed(number()));
+			expectTypeOf<ReturnType<typeof inferred<number>>>().toEqualTypeOf<
+				Decoder<Array<number>>
+			>();
 		});
 	});
 
@@ -347,6 +362,20 @@ describe("Decoder", () => {
 			>();
 		});
 
+		test("generic", () => {
+			const fixed = <T>(decoder: Decoder<T>) =>
+				map<Resolved<T>, [Decoder<T>]>((value) => value, decoder);
+			const inferred = <T>(decoder: Decoder<T>): Decoder<T> =>
+				map((value) => value, decoder);
+
+			expectTypeOf<ReturnType<typeof inferred<number>>>().toEqualTypeOf<
+				Decoder<number>
+			>();
+			expectTypeOf<ReturnType<typeof fixed<number>>>().toEqualTypeOf<
+				Decoder<number>
+			>();
+		});
+
 		test("has promise map function", () => {
 			const _decoder = map(
 				async (foo, bar) => {
@@ -578,6 +607,20 @@ describe("Decoder", () => {
 			>({
 				foo: string().map((value) => value.length),
 			});
+		});
+
+		test("generic", () => {
+			const fixed = <T>(decoder: Decoder<T>) =>
+				object<{ foo: T }>({ foo: decoder });
+			const inferred = <T>(decoder: Decoder<T>): Decoder<{ foo: T }> =>
+				object({ foo: decoder });
+
+			expectTypeOf<ReturnType<typeof fixed<number>>>().toEqualTypeOf<
+				Decoder<{ foo: number }>
+			>();
+			expectTypeOf<ReturnType<typeof inferred<number>>>().toEqualTypeOf<
+				Decoder<{ foo: number }>
+			>();
 		});
 
 		test("optional field may be omitted from the input", () => {
@@ -892,6 +935,20 @@ describe("Decoder", () => {
 			assertType<Decoder<["foo", "bar"]>>(_decoder);
 		});
 
+		test("generic", () => {
+			const fixed = <T>(decoder: Decoder<T>) =>
+				tuple<[T, "foo"]>(decoder, literal("foo"));
+			const inferred = <T>(decoder: Decoder<T>): Decoder<[T, "foo"]> =>
+				tuple(decoder, literal("foo"));
+
+			expectTypeOf<ReturnType<typeof fixed<number>>>().toEqualTypeOf<
+				Decoder<[number, "foo"]>
+			>();
+			expectTypeOf<ReturnType<typeof inferred<number>>>().toEqualTypeOf<
+				Decoder<[number, "foo"]>
+			>();
+		});
+
 		test("has promise", () => {
 			const _decoder = tuple(
 				literal("foo").andThen((value) => {
@@ -921,6 +978,20 @@ describe("Decoder", () => {
 
 			expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<"bar" | "foo">();
 			assertType<Decoder<"bar" | "foo">>(_decoder);
+		});
+
+		test("generic", () => {
+			const fixed = <T>(decoder: Decoder<T>) =>
+				union<"foo" | T>(literal("foo"), decoder);
+			const inferred = <T>(decoder: Decoder<T>): Decoder<"foo" | T> =>
+				union(decoder, literal("foo"));
+
+			expectTypeOf<ReturnType<typeof fixed<number>>>().toEqualTypeOf<
+				Decoder<"foo" | number>
+			>();
+			expectTypeOf<ReturnType<typeof inferred<number>>>().toEqualTypeOf<
+				Decoder<"foo" | number>
+			>();
 		});
 
 		test("has promise", () => {
