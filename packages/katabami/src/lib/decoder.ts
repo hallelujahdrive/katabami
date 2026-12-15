@@ -18,6 +18,7 @@ import type {
 	IndexDecodeResponse,
 	Issue,
 	IssueMessageKeys,
+	IssuesFor,
 	Issues,
 	IssuesOfType,
 	MapDecodeFunction,
@@ -1818,6 +1819,9 @@ const decodeUnionFunc =
  * @param {IDecoder<T>} decoder - The decoder to use.
  * @returns {IDecoder<Array<T>, Array<T>, ArrayDecodeIssues<U, Issue<"array", "issue.invalidArrayElements", undefined> | Issue<"array", "issue.unexpectedValue", { expected: "type.array"; received: TypeKeys }>>>} A decoder that decodes an array.
  */
+export function array<T, D extends IDecoder<T, T>>(
+	decoder: D & DefaultSyncDecoder<D>,
+): IDecoder<Array<T>>;
 export function array<T, U extends IDecoder<any, T, any, any> = IDecoder<T>>(
 	decoder: U,
 ): IDecoder<
@@ -1833,25 +1837,14 @@ export function array<T, U extends IDecoder<any, T, any, any> = IDecoder<T>>(
 		  >
 	>,
 	SchemaAsyncOf<U>
-> {
-	return new Codec<
-		ArrayDecodeResponse<U>,
-		ArrayDecodeIssues<
-			U,
-			| Issue<"array", "issue.invalidArrayElements", undefined>
-			| Issue<
-					"array",
-					"issue.unexpectedValue",
-					{ expected: "type.array"; received: TypeKeys }
-			  >
-		>,
-		SchemaAsyncOf<U>
-	>(
-		decodeArrayFunc(decoder),
+>;
+export function array(decoder: IDecoder<any, any, any, any>) {
+	return new Codec(
+		decodeArrayFunc(decoder as never),
 		undefined,
 		arraySchemaDescriptor(decoder),
 		isDecoderAsync(decoder),
-	);
+	) as any;
 }
 
 /**
@@ -2128,6 +2121,10 @@ export function literal<T extends Primitive>(
 	);
 }
 
+export function map<T, D extends IDecoder<T, T>>(
+	mapFunc: (value: T) => T,
+	decoder: D & DefaultSyncDecoder<D>,
+): IDecoder<T>;
 export function map<
 	T,
 	U extends Array<IDecoder<unknown>> = Array<IDecoder<unknown>>,
@@ -2139,18 +2136,18 @@ export function map<
 	MapDecodeResponse<MapDecodeFunction<T, U>>,
 	MapDecodeIssues<U>,
 	TupleSchemaHasPromise<U> extends true ? true : false
-> {
-	return new Codec<
-		MapDecodeResponse<MapDecodeFunction<T, U>>,
-		MapDecodeIssues<U>,
-		TupleSchemaHasPromise<U> extends true ? true : false
-	>(
-		decodeMapFunc(mapFunc, ...decoders),
+>;
+export function map(
+	mapFunc: (...args: never[]) => unknown,
+	...decoders: Array<IDecoder<any, any, any, any>>
+) {
+	return new Codec(
+		decodeMapFunc(mapFunc as never, ...(decoders as never[])),
 		undefined,
-		mapSchemaDescriptor(decoders),
-		anyDecoderAsync(decoders) ||
+		mapSchemaDescriptor(decoders as never),
+		anyDecoderAsync(decoders as never) ||
 			returnsPromise(mapFunc as unknown as (value: never) => unknown),
-	);
+	) as any;
 }
 
 /**
@@ -2218,6 +2215,19 @@ type DecoderWithOutput<
 	Out,
 > = [DecoderOutputOf<D>] extends [Out] ? D : IDecoder<DecoderInput<D>, Out>;
 
+type DefaultSyncDecoder<D> =
+	D extends IDecoder<infer In, infer Out, infer I, infer SchemaAsync>
+		? [In, Out, I, IssuesFor<Out>, SchemaAsync] extends [
+				Out,
+				In,
+				IssuesFor<Out>,
+				I,
+				false,
+			]
+			? D
+			: never
+		: never;
+
 type ObjectContainerIssues =
 	| Issue<"object", "issue.invalidObject", undefined>
 	| Issue<
@@ -2258,6 +2268,27 @@ type OptionalWithOutput<
 	? D
 	: IDecoder<DecoderInput<D>, Out, CodecIssue, boolean>;
 
+type SyncTupleDecoders<T extends readonly unknown[]> = T extends readonly [
+	infer Head,
+	...infer Tail,
+]
+	? Tail extends readonly unknown[]
+		? [IDecoder<any, Head, CodecIssue, boolean>, ...SyncTupleDecoders<Tail>]
+		: []
+	: [];
+type TupleContainerIssues =
+	| Issue<"tuple:elements", "issue.invalidArrayElements", undefined>
+	| Issue<
+			"tuple:length",
+			"issue.invalidArrayLength",
+			{ expected: number; received: number }
+	  >
+	| Issue<
+			"tuple:type",
+			"issue.unexpectedType",
+			{ expected: "type.array"; received: TypeKeys }
+	  >;
+type UnionContainerIssues = Issue<"union", "issue.invalidUnion", undefined>;
 /**
  * Create a decoder for an object. Each field decoder reads that field of the input.
  * Pass `object<Input, Output>(decoders)` when those types are already declared.
@@ -2265,6 +2296,18 @@ type OptionalWithOutput<
  * `Input` may be `unknown` when the value is not yet checked. Field decoders
  * are then checked by output only.
  */
+export function object<T extends Record<string, unknown> = never>(
+	decoders: [T] extends [never]
+		? never
+		: T extends { [K in keyof T]-?: T[K] }
+			? { [K in keyof T]-?: IDecoder<any, NoInfer<T[K]>, CodecIssue, boolean> }
+			: never,
+): IDecoder<NoInfer<T>>;
+export function object<
+	U extends Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>,
+>(decoders: { [K in keyof U]: U[K] & DefaultSyncDecoder<U[K]> }): IDecoder<{
+	[K in keyof U]-?: DecoderOutputOf<U[K]>;
+}>;
 export function object<
 	T extends Record<string, unknown>,
 	U extends ObjectDecoders<T> = ObjectDecoders<T>,
@@ -2304,6 +2347,9 @@ export function object(
  * @param {IDecoder<T>} decoder The decoder to use for elements.
  * @returns {IDecoder<OneOrMoreDecodeResponse<U>, OneOrMoreDecodeResponse<U>, ArrayDecodeIssues<U, Issue<"array", "issue.invalidArrayElements", undefined> | Issue<"array", "issue.invalidArrayLength", { expected: 1; received: number }> | Issue<"array", "issue.unexpectedType", { expected: "type.array"; received: TypeKeys }>>>} A decoder that decodes a non-empty array.
  */
+export function oneOrMore<T, D extends IDecoder<T, T>>(
+	decoder: D & DefaultSyncDecoder<D>,
+): IDecoder<[T, ...Array<T>]>;
 export function oneOrMore<
 	T,
 	U extends IDecoder<any, T, any, any> = IDecoder<T>,
@@ -2327,32 +2373,15 @@ export function oneOrMore<
 		  >
 	>,
 	SchemaAsyncOf<U>
-> {
-	return new Codec<
-		OneOrMoreDecodeResponse<U>,
-		ArrayDecodeIssues<
-			U,
-			| Issue<"array", "issue.invalidArrayElements", undefined>
-			| Issue<
-					"array",
-					"issue.invalidArrayLength",
-					{ expected: 1; received: number }
-			  >
-			| Issue<
-					"array",
-					"issue.unexpectedType",
-					{ expected: "type.array"; received: TypeKeys }
-			  >
-		>,
-		SchemaAsyncOf<U>
-	>(
-		decodeOneOrMoreFunc(decoder),
+>;
+export function oneOrMore(decoder: IDecoder<any, any, any, any>) {
+	return new Codec(
+		decodeOneOrMoreFunc(decoder as never),
 		undefined,
 		arraySchemaDescriptor(decoder, 1),
 		isDecoderAsync(decoder),
-	);
+	) as any;
 }
-
 /**
  * Create a decoder that makes a decoder optional.
  *
@@ -2417,7 +2446,6 @@ export function optional(
 		),
 	);
 }
-
 /**
  * Creates a decoder that decodes a record.
  *
@@ -2471,7 +2499,6 @@ export function record<
 		isDecoderAsync(key) || isDecoderAsync(value),
 	);
 }
-
 /**
  * Replaces the input schema, the output schema, or both.
  *
@@ -2560,6 +2587,13 @@ export function succeed<T>(value: T): IDecoder<T, T, never> {
  * @param {...U} decoders The decoders for each tuple element.
  * @returns {IDecoder<TupleDecodeResponse<U>, TupleDecodeResponse<U>, TupleDecodeIssues<U, Issue<"tuple:elements", "issue.invalidArrayElements", undefined> | Issue<"tuple:length", "issue.invalidArrayLength", { expected: number; received: number }> | Issue<"tuple:type", "issue.unexpectedType", { expected: "type.array"; received: TypeKeys }>>>} A decoder for the tuple.
  */
+export function tuple<const T extends readonly unknown[] = never>(
+	...decoders: [T] extends [never] ? never : SyncTupleDecoders<NoInfer<T>>
+): IDecoder<NoInfer<T>>;
+export function tuple<A, B, D extends IDecoder<A, A>>(
+	first: DefaultSyncDecoder<D> extends never ? never : D,
+	second: IDecoder<B, B, CodecIssue, boolean>,
+): IDecoder<[A, B]>;
 export function tuple<
 	T extends unknown[],
 	U extends Array<IDecoder<unknown>> | TupleDecoders<T> = TupleDecoders<T>,
@@ -2568,45 +2602,16 @@ export function tuple<
 ): IDecoder<
 	TupleDecodeResponse<U>,
 	TupleDecodeResponse<U>,
-	TupleDecodeIssues<
-		U,
-		| Issue<"tuple:elements", "issue.invalidArrayElements", undefined>
-		| Issue<
-				"tuple:length",
-				"issue.invalidArrayLength",
-				{ expected: number; received: number }
-		  >
-		| Issue<
-				"tuple:type",
-				"issue.unexpectedType",
-				{ expected: "type.array"; received: TypeKeys }
-		  >
-	>,
+	TupleDecodeIssues<U, TupleContainerIssues>,
 	TupleSchemaHasPromise<U> extends true ? true : false
-> {
-	return new Codec<
-		TupleDecodeResponse<U>,
-		TupleDecodeIssues<
-			U,
-			| Issue<"tuple:elements", "issue.invalidArrayElements", undefined>
-			| Issue<
-					"tuple:length",
-					"issue.invalidArrayLength",
-					{ expected: number; received: number }
-			  >
-			| Issue<
-					"tuple:type",
-					"issue.unexpectedType",
-					{ expected: "type.array"; received: TypeKeys }
-			  >
-		>,
-		TupleSchemaHasPromise<U> extends true ? true : false
-	>(
-		decodeTupleFunc(decoders),
+>;
+export function tuple(...decoders: Array<IDecoder<any, any, any, any>>) {
+	return new Codec(
+		decodeTupleFunc(decoders as never),
 		undefined,
-		tupleSchemaDescriptor(decoders),
-		anyDecoderAsync(decoders),
-	);
+		tupleSchemaDescriptor(decoders as never),
+		anyDecoderAsync(decoders as never),
+	) as any;
 }
 /**
  * Create a decoder that accepts any of the given decoders.
@@ -2617,6 +2622,23 @@ export function tuple<
  * @returns {IDecoder<UnionDecodeResponse<U>>} A decoder that accepts any of the given decoders.
  */
 export function union<
+	A extends IDecoder<
+		DecoderOutputOf<A>,
+		DecoderOutputOf<A>,
+		CodecIssue,
+		boolean
+	>,
+	B extends IDecoder<
+		DecoderOutputOf<B>,
+		DecoderOutputOf<B>,
+		CodecIssue,
+		boolean
+	>,
+>(
+	first: A & (DefaultSyncDecoder<A> extends never ? never : unknown),
+	second: B,
+): IDecoder<DecoderOutputOf<A> | DecoderOutputOf<B>>;
+export function union<
 	T,
 	U extends Array<IDecoder<unknown>> | UnionDecoders<T> = UnionDecoders<T>,
 >(
@@ -2624,17 +2646,17 @@ export function union<
 ): IDecoder<
 	UnionDecodeResponse<U>,
 	UnionDecodeResponse<U>,
-	UnionDecodeIssues<U, Issue<"union", "issue.invalidUnion", undefined>>,
+	UnionDecodeIssues<U, UnionContainerIssues>,
 	TupleSchemaHasPromise<U> extends true ? true : false
-> {
-	return new Codec<
-		UnionDecodeResponse<U>,
-		UnionDecodeIssues<U, Issue<"union", "issue.invalidUnion", undefined>>,
-		TupleSchemaHasPromise<U> extends true ? true : false
-	>(
-		decodeUnionFunc(decoders),
+>;
+export function union<T>(
+	...decoders: Array<IDecoder<any, T, CodecIssue, boolean>>
+): IDecoder<T>;
+export function union(...decoders: Array<IDecoder<any, any, any, any>>) {
+	return new Codec(
+		decodeUnionFunc(decoders as never),
 		undefined,
-		unionSchemaDescriptor(decoders),
-		anyDecoderAsync(decoders),
-	);
+		unionSchemaDescriptor(decoders as never),
+		anyDecoderAsync(decoders as never),
+	) as any;
 }

@@ -406,9 +406,7 @@ export type ObjectDecodeResponse<T extends Record<string, Decoder<unknown>>> =
  * The decoders type of an object.
  */
 export type ObjectDecoders<T extends Record<string, unknown>> = {
-	[key in keyof T]-?: T[key] extends infer A
-		? Decoder<any, A, CodecIssue, boolean>
-		: never;
+	[key in keyof T]-?: Decoder<any, T[key], CodecIssue, boolean>;
 };
 
 /**
