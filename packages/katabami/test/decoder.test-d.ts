@@ -307,6 +307,15 @@ describe("Decoder", () => {
 			assertType<Decoder<null>>(_decoder);
 		});
 
+		test("keeps a generic key", () => {
+			const inferred = <Out>(key: keyof Out): Decoder<keyof Out> =>
+				literal(key);
+
+			expectTypeOf<ReturnType<typeof inferred<{ b: number }>>>().toEqualTypeOf<
+				Decoder<"b">
+			>();
+		});
+
 		test("promise", () => {
 			const _decoder = literal("foo").andThen((value) => {
 				return new Promise<Decoder<"foo">>((resolve) =>
@@ -703,6 +712,30 @@ describe("Decoder", () => {
 
 			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
 				Decoder<{ foo: string | undefined }, { foo: number | undefined }>
+			>();
+		});
+
+		test("optional partial value is an optional property", () => {
+			const inferred = <In, Out>(
+				decoder: Decoder<Partial<In>, Partial<Out>>,
+				baz: keyof Out,
+			): Decoder<
+				{ bar: boolean; baz: keyof Out; foo?: Partial<In> },
+				{ bar: boolean; baz: keyof Out; foo?: Partial<Out> }
+			> =>
+				object({
+					bar: boolean(),
+					baz: literal(baz),
+					foo: optional(decoder),
+				});
+
+			expectTypeOf<
+				ReturnType<typeof inferred<{ a: string }, { b: number }>>
+			>().toEqualTypeOf<
+				Decoder<
+					{ bar: boolean; baz: "b"; foo?: Partial<{ a: string }> },
+					{ bar: boolean; baz: "b"; foo?: Partial<{ b: number }> }
+				>
 			>();
 		});
 

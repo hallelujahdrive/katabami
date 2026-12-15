@@ -2118,12 +2118,14 @@ export function literal<T extends Primitive>(
 			"issue.unexpectedValue",
 			{ expected: T; received: Primitive }
 	  >
-> {
+>;
+export function literal<T extends PropertyKey>(expected: T): IDecoder<T>;
+export function literal(expected: Primitive | PropertyKey) {
 	return new Codec(
-		decodeLiteralFunc(expected),
+		decodeLiteralFunc(expected as Primitive),
 		undefined,
-		staticSchemaDescriptor(literalSchema(expected)),
-	);
+		staticSchemaDescriptor(literalSchema(expected as Primitive)),
+	) as any;
 }
 
 export function map<T, D extends IDecoder<T, T>>(
@@ -2241,6 +2243,10 @@ type DefaultIssueDecoder<D> =
 			: never
 		: never;
 
+type DefaultIssueKey<U> = {
+	[K in keyof U]: [DefaultIssueDecoder<U[K]>] extends [never] ? never : K;
+}[keyof U];
+
 type DefaultSyncDecoder<D> =
 	D extends IDecoder<infer In, infer Out, infer I, infer SchemaAsync>
 		? [In, Out, I, IssuesFor<Out>, SchemaAsync] extends [
@@ -2339,6 +2345,14 @@ export function object<
 >(decoders: { [K in keyof U]: U[K] & DefaultIssueDecoder<U[K]> }): IDecoder<
 	{ [K in keyof U]-?: DecoderInput<U[K]> },
 	{ [K in keyof U]-?: DecoderOutputOf<U[K]> }
+>;
+export function object<
+	U extends Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>,
+>(
+	decoders: [DefaultIssueKey<U>] extends [never] ? never : U,
+): IDecoder<
+	{ [K in keyof U]: DecoderInput<U[K]> },
+	{ [K in keyof U]: DecoderOutputOf<U[K]> }
 >;
 export function object<
 	T extends Record<string, unknown>,

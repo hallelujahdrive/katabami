@@ -626,8 +626,14 @@ export function lazy<In, Out, I extends CodecIssue = Issues>(
  */
 export function literal<const T extends Primitive>(
 	expected: T,
-): Encoder<T, T, IssueArgOf<ReturnType<typeof decodeLiteral<T>>>> {
-	return asEncoder(decodeLiteral(expected));
+): Encoder<
+	T,
+	T,
+	IssueArgOf<typeof decodeLiteral extends (expected: T) => infer R ? R : never>
+>;
+export function literal<T extends PropertyKey>(expected: T): Encoder<T>;
+export function literal(expected: Primitive | PropertyKey) {
+	return asEncoder(decodeLiteral(expected as Primitive));
 }
 
 /**

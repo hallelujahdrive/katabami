@@ -86,6 +86,15 @@ describe("Encoder", () => {
 		);
 	});
 
+	test("literal keeps a generic key", () => {
+		const inferred = <Out>(key: keyof Out): Encoder<keyof Out> =>
+			encoder.literal(key);
+
+		expectTypeOf<ReturnType<typeof inferred<{ b: number }>>>().toEqualTypeOf<
+			Encoder<"b">
+		>();
+	});
+
 	test("object follows a declared input and output", () => {
 		const user = encoder.object<
 			{ age: number; name: string },
