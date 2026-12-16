@@ -133,6 +133,31 @@ const passthroughIndex = <N extends number>(index: N) =>
 		},
 	);
 
+export type ObjectEncoder<
+	U extends Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>,
+> = Encoder<
+	ObjectEncodeInput<U>,
+	ObjectEncodeResponse<U>,
+	ObjectEncodeIssues<
+		U,
+		| Issue<"object", "issue.invalidObject", undefined>
+		| Issue<
+				"object",
+				"issue.unexpectedType",
+				{ expected: "type.object"; received: TypeKeys }
+		  >
+	>,
+	U[keyof U] extends Encoder<unknown, unknown, CodecIssue, infer SchemaAsync>
+		? true extends SchemaAsync
+			? true
+			: false
+		: false
+>;
+
+// False for required fields, primitives, and method bags.
+// Stays open for `Partial<In>`, which is what makes that field optional.
+type AllOptional<T> = {} extends T ? true : false;
+
 type AtSelector<In> = {
 	<const K extends readonly string[]>(
 		keys: K,
@@ -277,27 +302,6 @@ type NestedPaths<
 					}[keyof T & string]
 				: never;
 
-type ObjectEncoder<
-	U extends Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>,
-> = Encoder<
-	ObjectEncodeInput<U>,
-	ObjectEncodeResponse<U>,
-	ObjectEncodeIssues<
-		U,
-		| Issue<"object", "issue.invalidObject", undefined>
-		| Issue<
-				"object",
-				"issue.unexpectedType",
-				{ expected: "type.object"; received: TypeKeys }
-		  >
-	>,
-	U[keyof U] extends Encoder<unknown, unknown, CodecIssue, infer SchemaAsync>
-		? true extends SchemaAsync
-			? true
-			: false
-		: false
->;
-
 type ObjectOutput<In extends Record<string, unknown>, Out> = {
 	[K in keyof In]: unknown;
 } & Record<Exclude<keyof Out, keyof In>, never>;
@@ -328,13 +332,17 @@ type SyncTupleEncoders<T extends readonly unknown[]> = T extends readonly [
 /**
  * Creates an encoder for an array.
  */
-export function array<T>(encoder: Encoder<T, T>): Encoder<Array<T>>;
+// `any` issues so `.catch` still matches an explicit `array<T>`.
+// `Encoder<T, T>` would require `IssuesFor<T>` and reject that encoder.
+export function array<T>(encoder: Encoder<T, T, any, false>): Encoder<Array<T>>;
 export function array<D extends Encoder<unknown, unknown, CodecIssue, boolean>>(
 	encoder: D & DefaultIssueEncoder<D>,
 ): Encoder<Array<EncoderInput<D>>, Array<EncoderOutputOf<D>>>;
+// Wide default: an explicit `array<T>` otherwise fills `E` with `Encoder<T>`
+// and rejects issues replaced by `.catch`.
 export function array<
 	T,
-	E extends Encoder<any, T, CodecIssue, boolean> = Encoder<T>,
+	E extends Encoder<any, T, CodecIssue, boolean> = Encoder<any, T, any, any>,
 >(
 	encoder: E,
 ): Encoder<
@@ -725,6 +733,29 @@ export function object<
 >(encoders: { [K in keyof U]: U[K] & DefaultSyncEncoder<U[K]> }): Encoder<{
 	[K in keyof U]-?: EncoderOutputOf<U[K]>;
 }>;
+// `optional` adds `null` to an encoder input, so the DefaultIssue overload below
+// infers a required `{ foo: Partial<In> | null | undefined }`. That is not
+// assignable to `{ foo?: Partial<In> }`. A decoder's `optional` adds only
+// `undefined`, and `{ foo: Partial<In> | undefined }` already satisfies
+// `{ foo?: Partial<In> }`, so the decoder has no counterpart.
+// `ObjectEncodeInput` on DefaultIssue still keeps `null`, and `undefined extends
+// In | undefined` does not reduce for a naked type parameter, which breaks
+// required and nullable fields. This overload matches only when every field
+// inner is an all-optional, non-array object, and it stays above DefaultIssue
+// because TypeScript selects the first matching overload.
+export function object<
+	In extends Record<string, object>,
+	Out extends Record<string, unknown>,
+>(encoders: {
+	[K in keyof In & keyof Out]: [AllOptional<In[K]>] extends [false]
+		? never
+		: In[K] extends readonly unknown[]
+			? never
+			: Encoder<null | Partial<In[K]> | undefined, Partial<Out[K]> | undefined>;
+}): Encoder<
+	{ [K in keyof In]?: Partial<In[K]> },
+	{ [K in keyof Out]?: Partial<Out[K]> }
+>;
 export function object<
 	U extends Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>,
 >(encoders: { [K in keyof U]: U[K] & DefaultIssueEncoder<U[K]> }): Encoder<

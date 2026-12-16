@@ -2,8 +2,12 @@ import { assertType, describe, expectTypeOf, test } from "vitest";
 import {
 	type Encoder,
 	type Infer,
+	type Issue,
+	type Issues,
+	type Primitive,
 	type Resolved,
 	type StandardSchemaV1,
+	createIssues,
 	decoder,
 	encoder,
 } from "../src";
@@ -175,6 +179,19 @@ describe("Encoder", () => {
 		>(user);
 		assertType<Encoder<{ foo: string }, { foo: number }>>(mapped);
 		assertType<Encoder<{ foo: string }, { foo: number }>>(chained);
+	});
+
+	test("optional object with a required field keeps null", () => {
+		const encoded = encoder.object({
+			foo: encoder.optional(encoder.object({ a: encoder.string() })),
+		});
+
+		expectTypeOf<Parameters<typeof encoded.encodeValue>[0]>().toEqualTypeOf<{
+			foo?: { a: string } | null;
+		}>();
+		expectTypeOf<Infer<typeof encoded>>().toEqualTypeOf<{
+			foo: { a: string } | undefined;
+		}>();
 	});
 
 	test("array, tuple, and union keep each encoder input and output", () => {
@@ -606,6 +623,24 @@ describe("Encoder", () => {
 			>();
 		});
 
+		test("explicit element type accepts catch issues", () => {
+			const caught = <T extends Primitive>(
+				key: T,
+			): Encoder<T, T, Issues<Issue<"literal", "issue.failedToEncode">>> =>
+				literal(key).catch(() => {
+					return {
+						issues: createIssues("literal", "issue.failedToEncode"),
+						ok: false,
+					};
+				});
+			const inferred = <T extends Primitive>(key: T): Encoder<Array<T>> =>
+				array<T>(caught(key));
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Encoder<Array<string>>
+			>();
+		});
+
 		test("array input and output differ", () => {
 			const inferred = <In, Out>(
 				encoded: Encoder<In, Out>,
@@ -813,6 +848,70 @@ describe("Encoder", () => {
 
 			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
 				Encoder<{ foo: null | string | undefined }, { foo: number | undefined }>
+			>();
+		});
+
+		test("optional partial value is an optional property", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<Partial<In>, Partial<Out>>,
+			): Encoder<{ foo?: Partial<In> }, { foo?: Partial<Out> }> =>
+				object({ foo: optional(encoded) });
+
+			expectTypeOf<
+				ReturnType<typeof inferred<{ a: string }, { b: number }>>
+			>().toEqualTypeOf<
+				Encoder<
+					{ foo?: Partial<{ a: string }> },
+					{ foo?: Partial<{ b: number }> }
+				>
+			>();
+		});
+
+		test("optional required object stays a required field", () => {
+			const inferred = <In extends { a: string }, Out extends { b: number }>(
+				encoded: Encoder<In, Out>,
+			): Encoder<{ foo: In | null | undefined }, { foo: Out | undefined }> =>
+				object({ foo: optional(encoded) });
+
+			expectTypeOf<
+				ReturnType<typeof inferred<{ a: string }, { b: number }>>
+			>().toEqualTypeOf<
+				Encoder<
+					{ foo: { a: string } | null | undefined },
+					{ foo: { b: number } | undefined }
+				>
+			>();
+		});
+
+		test("optional array stays a required field", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In[], Out[]>,
+			): Encoder<
+				{ foo: In[] | null | undefined },
+				{ foo: Out[] | undefined }
+			> => object({ foo: optional(encoded) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<
+					{ foo: Array<string> | null | undefined },
+					{ foo: Array<number> | undefined }
+				>
+			>();
+		});
+
+		test("optional oneOrMore stays a required field", () => {
+			const inferred = <In, Out>(
+				encoded: Encoder<In, Out>,
+			): Encoder<
+				{ foo: [In, ...In[]] | null | undefined },
+				{ foo: [Out, ...Out[]] | undefined }
+			> => object({ foo: optional(oneOrMore(encoded)) });
+
+			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
+				Encoder<
+					{ foo: [string, ...string[]] | null | undefined },
+					{ foo: [number, ...number[]] | undefined }
+				>
 			>();
 		});
 

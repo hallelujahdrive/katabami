@@ -88,6 +88,23 @@ describe("Decoder", () => {
 			>();
 		});
 
+		test("explicit element type accepts catch issues", () => {
+			const caught = <T extends Primitive>(
+				key: T,
+			): Decoder<T, T, Issues<Issue<"literal", "issue.failedToDecode">>> =>
+				literal(key).catch(() => {
+					return {
+						issues: createIssues("literal", "issue.failedToDecode"),
+						ok: false,
+					};
+				});
+			const inferred = <T extends Primitive>(key: T) => array<T>(caught(key));
+
+			expectTypeOf<Infer<ReturnType<typeof inferred<string>>>>().toEqualTypeOf<
+				Array<string>
+			>();
+		});
+
 		test("input and output differ", () => {
 			const inferred = <In, Out>(
 				decoder: Decoder<In, Out>,

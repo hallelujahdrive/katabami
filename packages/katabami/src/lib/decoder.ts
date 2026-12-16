@@ -1819,15 +1819,28 @@ const decodeUnionFunc =
  * @param {IDecoder<T>} decoder - The decoder to use.
  * @returns {IDecoder<Array<T>, Array<T>, ArrayDecodeIssues<U, Issue<"array", "issue.invalidArrayElements", undefined> | Issue<"array", "issue.unexpectedValue", { expected: "type.array"; received: TypeKeys }>>>} A decoder that decodes an array.
  */
-export function array<T, D extends IDecoder<T, T>>(
-	decoder: D & DefaultSyncDecoder<D>,
+// `D` comes from the argument. Default issues stay here; `.catch` is `never`
+// and falls through. `IDecoder<T, T>` would pin an explicit `array<T>` to
+// `IssuesFor<T>` and reject that decoder.
+export function array<
+	T,
+	D extends IDecoder<unknown, unknown, CodecIssue, false>,
+>(
+	decoder: [DecoderInput<D>, DecoderOutputOf<D>] extends [T, T]
+		? D & DefaultSyncDecoder<D>
+		: never,
 ): IDecoder<Array<T>>;
 export function array<
 	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
 >(
 	decoder: D & DefaultIssueDecoder<D>,
 ): IDecoder<Array<DecoderInput<D>>, Array<DecoderOutputOf<D>>>;
-export function array<T, U extends IDecoder<any, T, any, any> = IDecoder<T>>(
+// Wide default: an explicit `array<T>` otherwise fills `U` with `IDecoder<T>`
+// and rejects issues replaced by `.catch`.
+export function array<
+	T,
+	U extends IDecoder<any, T, any, any> = IDecoder<any, T, any, any>,
+>(
 	decoder: U,
 ): IDecoder<
 	ArrayDecodeResponse<U>,
@@ -2228,6 +2241,20 @@ export function number(): IDecoder<
 
 const asDecoder = <D>(decoder: unknown): D => decoder as D;
 
+export type ObjectDecoder<U extends Record<string, IDecoder<unknown>>> =
+	IDecoder<
+		ObjectDecodeInput<U>,
+		ObjectDecodeResponse<U>,
+		ObjectDecodeIssues<U, ObjectContainerIssues>,
+		RecordSchemaHasPromise<U> extends true ? true : false
+	>;
+
+export type UnionContainerIssues = Issue<
+	"union",
+	"issue.invalidUnion",
+	undefined
+>;
+
 type DecoderOutputOf<D> =
 	D extends IDecoder<any, infer Out, any, any> ? Out : never;
 
@@ -2268,13 +2295,6 @@ type ObjectContainerIssues =
 			{ expected: "type.object"; received: TypeKeys }
 	  >;
 
-type ObjectDecoder<U extends Record<string, IDecoder<unknown>>> = IDecoder<
-	ObjectDecodeInput<U>,
-	ObjectDecodeResponse<U>,
-	ObjectDecodeIssues<U, ObjectContainerIssues>,
-	RecordSchemaHasPromise<U> extends true ? true : false
->;
-
 type ObjectOutput<In extends Record<string, unknown>, Out> = {
 	[K in keyof In]: unknown;
 } & Record<Exclude<keyof Out, keyof In>, never>;
@@ -2299,7 +2319,6 @@ type OptionalWithOutput<
 > = [DecoderOutputOf<D>] extends [Out]
 	? D
 	: IDecoder<DecoderInput<D>, Out, CodecIssue, boolean>;
-
 type SyncTupleDecoders<T extends readonly unknown[]> = T extends readonly [
 	infer Head,
 	...infer Tail,
@@ -2320,7 +2339,6 @@ type TupleContainerIssues =
 			"issue.unexpectedType",
 			{ expected: "type.array"; received: TypeKeys }
 	  >;
-type UnionContainerIssues = Issue<"union", "issue.invalidUnion", undefined>;
 /**
  * Create a decoder for an object. Each field decoder reads that field of the input.
  * Pass `object<Input, Output>(decoders)` when those types are already declared.
