@@ -1177,7 +1177,6 @@ const decodeFieldFunc = <
 	FieldDecodeIssues<
 		U,
 		| Issue<"field", "issue.invalidObjectField", { key: K }>
-		| Issue<"field", "issue.missingObjectField", { key: K }>
 		| Issue<
 				"field",
 				"issue.unexpectedType",
@@ -1204,7 +1203,6 @@ const decodeFieldFunc = <
 				ok: false,
 			};
 
-		// if the issue is an unexpected type and the received type is undefined, return a missing field issue
 		return decoder
 			.catch((issue) => {
 				return {
@@ -1817,7 +1815,7 @@ const decodeUnionFunc =
  * Creates a decoder that decodes an array.
  * @template T - The type of the array elements.
  * @param {IDecoder<T>} decoder - The decoder to use.
- * @returns {IDecoder<Array<T>, Array<T>, ArrayDecodeIssues<U, Issue<"array", "issue.invalidArrayElements", undefined> | Issue<"array", "issue.unexpectedValue", { expected: "type.array"; received: TypeKeys }>>>} A decoder that decodes an array.
+ * @returns {IDecoder<Array<T>, Array<T>, ArrayDecodeIssues<U, Issue<"array", "issue.invalidArrayElements", undefined> | Issue<"array", "issue.unexpectedType", { expected: "type.array"; received: TypeKeys }>>>} A decoder that decodes an array.
  */
 // Above the same-type overload. `IDecoder<Promise<T>>` would otherwise
 // become `Promise<T>[]`. A generic primitive does not extend
@@ -1834,7 +1832,7 @@ export function array<
 		| Issue<"array", "issue.invalidArrayElements", undefined>
 		| Issue<
 				"array",
-				"issue.unexpectedValue",
+				"issue.unexpectedType",
 				{ expected: "type.array"; received: TypeKeys }
 		  >
 	>,
@@ -1870,7 +1868,7 @@ export function array<
 		| Issue<"array", "issue.invalidArrayElements", undefined>
 		| Issue<
 				"array",
-				"issue.unexpectedValue",
+				"issue.unexpectedType",
 				{ expected: "type.array"; received: TypeKeys }
 		  >
 	>,
@@ -1891,7 +1889,7 @@ export function array<
 		| Issue<"array", "issue.invalidArrayElements", undefined>
 		| Issue<
 				"array",
-				"issue.unexpectedValue",
+				"issue.unexpectedType",
 				{ expected: "type.array"; received: TypeKeys }
 		  >
 	>,
