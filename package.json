@@ -55,5 +55,5 @@
 		"version": "pnpm run release"
 	},
 	"type": "module",
-	"version": "0.6.6-beta.0"
+	"version": "0.6.6-beta.1"
 }
