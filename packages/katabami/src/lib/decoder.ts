@@ -1835,6 +1835,47 @@ export function array<
 >(
 	decoder: D & DefaultIssueDecoder<D>,
 ): IDecoder<Array<DecoderInput<D>>, Array<DecoderOutputOf<D>>>;
+// A promise element stays `Promise<T[]>`. This does not match a generic
+// element: `T extends Promise<unknown>` stays open, so that call uses the
+// next overload.
+export function array<
+	U extends IDecoder<any, Promise<unknown>, CodecIssue, boolean>,
+>(
+	decoder: U,
+): IDecoder<
+	Promise<Array<Awaited<DecoderOutputOf<U>>>>,
+	Promise<Array<Awaited<DecoderOutputOf<U>>>>,
+	ArrayDecodeIssues<
+		U,
+		| Issue<"array", "issue.invalidArrayElements", undefined>
+		| Issue<
+				"array",
+				"issue.unexpectedValue",
+				{ expected: "type.array"; received: TypeKeys }
+		  >
+	>,
+	SchemaAsyncOf<U>
+>;
+// Sync element, including a generic primitive. `ArrayDecodeResponse` would
+// leave `[T] extends [Awaited<T>] ? T[] : Promise<...>` open, which is not `T[]`.
+export function array<
+	U extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	decoder: U,
+): IDecoder<
+	Array<DecoderInput<U>>,
+	Array<DecoderOutputOf<U>>,
+	ArrayDecodeIssues<
+		U,
+		| Issue<"array", "issue.invalidArrayElements", undefined>
+		| Issue<
+				"array",
+				"issue.unexpectedValue",
+				{ expected: "type.array"; received: TypeKeys }
+		  >
+	>,
+	SchemaAsyncOf<U>
+>;
 // Wide default: an explicit `array<T>` otherwise fills `U` with `IDecoder<T>`
 // and rejects issues replaced by `.catch`.
 export function array<

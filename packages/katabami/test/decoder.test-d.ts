@@ -1488,3 +1488,6 @@ describe("Decoder", () => {
 		});
 	});
 });
+
+const _decoder = <T extends Primitive>(key: T) =>
+	object<{ foo: T[] }>({ foo: array(literal(key)) });

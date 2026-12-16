@@ -633,11 +633,10 @@ describe("Encoder", () => {
 						ok: false,
 					};
 				});
-			const inferred = <T extends Primitive>(key: T): Encoder<Array<T>> =>
-				array<T>(caught(key));
+			const inferred = <T extends Primitive>(key: T) => array<T>(caught(key));
 
-			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
-				Encoder<Array<string>>
+			expectTypeOf<Infer<ReturnType<typeof inferred<string>>>>().toEqualTypeOf<
+				Array<string>
 			>();
 		});
 
@@ -981,3 +980,6 @@ describe("Encoder", () => {
 		});
 	});
 });
+
+const _encoder = <T extends Primitive>(key: T) =>
+	encoder.object<{ foo: T[] }>({ foo: encoder.array(encoder.literal(key)) });

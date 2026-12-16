@@ -317,21 +317,63 @@ type SyncTupleEncoders<T extends readonly unknown[]> = T extends readonly [
 /**
  * Creates an encoder for an array.
  */
-// `any` issues so `.catch` still matches an explicit `array<T>`.
-// `Encoder<T, T>` would require `IssuesFor<T>` and reject that encoder.
-export function array<T>(encoder: Encoder<T, T, any, false>): Encoder<Array<T>>;
-export function array<D extends Encoder<unknown, unknown, CodecIssue, boolean>>(
-	encoder: D & DefaultIssueEncoder<D>,
-): Encoder<Array<EncoderInput<D>>, Array<EncoderOutputOf<D>>>;
+// Same input and output, default issues. `T` sits in the parameter so
+// `string | number` stays that union. `.catch` does not match and keeps
+// the element issues on the overloads below.
+export function array<T>(
+	encoder: Encoder<T, T, IssuesFor<T>, false>,
+): Encoder<Array<T>>;
+export function array<E extends Encoder<unknown, unknown, CodecIssue, boolean>>(
+	encoder: E & DefaultIssueEncoder<E>,
+): Encoder<Array<EncoderInput<E>>, Array<EncoderOutputOf<E>>>;
+// A promise element stays `Promise<T[]>`. This does not match a generic
+// element: `T extends Promise<unknown>` stays open, so that call uses the
+// next overload.
+export function array<
+	E extends Encoder<any, Promise<unknown>, CodecIssue, boolean>,
+>(
+	encoder: E,
+): Encoder<
+	Promise<Array<Awaited<EncoderOutputOf<E>>>>,
+	Promise<Array<Awaited<EncoderOutputOf<E>>>>,
+	ArrayEncodeIssues<
+		E,
+		| Issue<"array", "issue.invalidArrayElements", undefined>
+		| Issue<
+				"array",
+				"issue.unexpectedType",
+				{ expected: "type.array"; received: TypeKeys }
+		  >
+	>,
+	SchemaAsyncOfEncoder<E>
+>;
+// Sync element, including a generic primitive. `ArrayEncodeResponse` would
+// leave `[T] extends [Awaited<T>] ? T[] : Promise<...>` open, which is not `T[]`.
+export function array<E extends Encoder<unknown, unknown, CodecIssue, boolean>>(
+	encoder: E,
+): Encoder<
+	Array<EncoderInput<E>>,
+	Array<EncoderOutputOf<E>>,
+	ArrayEncodeIssues<
+		E,
+		| Issue<"array", "issue.invalidArrayElements", undefined>
+		| Issue<
+				"array",
+				"issue.unexpectedType",
+				{ expected: "type.array"; received: TypeKeys }
+		  >
+	>,
+	SchemaAsyncOfEncoder<E>
+>;
 // Wide default: an explicit `array<T>` otherwise fills `E` with `Encoder<T>`
 // and rejects issues replaced by `.catch`.
 export function array<
 	T,
-	E extends Encoder<any, T, CodecIssue, boolean> = Encoder<any, T, any, any>,
+	E extends Encoder<any, T, any, any> = Encoder<any, T, any, any>,
 >(
 	encoder: E,
 ): Encoder<
-	Array<EncoderInput<E>>,
+	ArrayEncodeResponse<E>,
 	ArrayEncodeResponse<E>,
 	ArrayEncodeIssues<
 		E,
