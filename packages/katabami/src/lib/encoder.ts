@@ -1,7 +1,6 @@
 import type { Decoder, IssuesFor, SchemaAsyncOf } from "../types/decoder";
 import type {
 	ArrayEncodeIssues,
-	ArrayEncodeResponse,
 	EncodeResult,
 	Encoder,
 	EncoderForValue,
@@ -16,10 +15,8 @@ import type {
 	IntersectEncoderInputs,
 	MapEncodeFunctionParams,
 	MapEncodeIssues,
-	NullableEncodeResponse,
 	ObjectEncoder,
 	ObjectEncoders,
-	OneOrMoreEncodeResponse,
 	OptionalEncodeResponse,
 	PathValue,
 	RecordEncodeInput,
@@ -317,18 +314,9 @@ type SyncTupleEncoders<T extends readonly unknown[]> = T extends readonly [
 /**
  * Creates an encoder for an array.
  */
-// Same input and output, default issues. `T` sits in the parameter so
-// `string | number` stays that union. `.catch` does not match and keeps
-// the element issues on the overloads below.
-export function array<T>(
-	encoder: Encoder<T, T, IssuesFor<T>, false>,
-): Encoder<Array<T>>;
-export function array<E extends Encoder<unknown, unknown, CodecIssue, boolean>>(
-	encoder: E & DefaultIssueEncoder<E>,
-): Encoder<Array<EncoderInput<E>>, Array<EncoderOutputOf<E>>>;
-// A promise element stays `Promise<T[]>`. This does not match a generic
-// element: `T extends Promise<unknown>` stays open, so that call uses the
-// next overload.
+// Above the same-type overload. `Encoder<Promise<T>, Promise<T>>` would
+// otherwise become `Promise<T>[]`. A generic primitive does not extend
+// `Promise<unknown>`, so that call uses a later overload.
 export function array<
 	E extends Encoder<any, Promise<unknown>, CodecIssue, boolean>,
 >(
@@ -347,6 +335,15 @@ export function array<
 	>,
 	SchemaAsyncOfEncoder<E>
 >;
+// Same input and output, default issues. `T` sits in the parameter so
+// `string | number` stays that union. `.catch` does not match and keeps
+// the element issues on the overloads below.
+export function array<T>(
+	encoder: Encoder<T, T, IssuesFor<T>, false>,
+): Encoder<Array<T>>;
+export function array<E extends Encoder<unknown, unknown, CodecIssue, boolean>>(
+	encoder: E & DefaultIssueEncoder<E>,
+): Encoder<Array<EncoderInput<E>>, Array<EncoderOutputOf<E>>>;
 // Sync element, including a generic primitive. `ArrayEncodeResponse` would
 // leave `[T] extends [Awaited<T>] ? T[] : Promise<...>` open, which is not `T[]`.
 export function array<E extends Encoder<unknown, unknown, CodecIssue, boolean>>(
@@ -373,8 +370,8 @@ export function array<
 >(
 	encoder: E,
 ): Encoder<
-	ArrayEncodeResponse<E>,
-	ArrayEncodeResponse<E>,
+	Array<T>,
+	Array<T>,
 	ArrayEncodeIssues<
 		E,
 		| Issue<"array", "issue.invalidArrayElements", undefined>
@@ -716,12 +713,22 @@ export function nullable<
 	encoder: D & DefaultIssueEncoder<D>,
 ): Encoder<EncoderInput<D> | null, EncoderOutputOf<D> | null>;
 export function nullable<
+	E extends Encoder<any, Promise<unknown>, CodecIssue, boolean>,
+>(
+	encoder: E,
+): Encoder<
+	EncoderInput<E> | null,
+	Promise<Awaited<EncoderOutputOf<E>> | null>,
+	E extends Encoder<unknown, unknown, infer I, boolean> ? I : never,
+	SchemaAsyncOfEncoder<E>
+>;
+export function nullable<
 	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 >(
 	encoder: E,
 ): Encoder<
 	EncoderInput<E> | null,
-	NullableEncodeResponse<EncoderOutput<E>>,
+	EncoderOutputOf<E> | null,
 	E extends Encoder<unknown, unknown, infer I, boolean> ? I : never,
 	SchemaAsyncOfEncoder<E>
 >;
@@ -816,6 +823,31 @@ export function object(
 /**
  * Encodes a non-empty array.
  */
+// Above the same-type overload so `Encoder<Promise<T>>` stays
+// `Promise<[T, ...T[]]>`.
+export function oneOrMore<
+	E extends Encoder<any, Promise<unknown>, CodecIssue, boolean>,
+>(
+	encoder: E,
+): Encoder<
+	Promise<[Awaited<EncoderOutputOf<E>>, ...Awaited<EncoderOutputOf<E>>[]]>,
+	Promise<[Awaited<EncoderOutputOf<E>>, ...Awaited<EncoderOutputOf<E>>[]]>,
+	ArrayEncodeIssues<
+		E,
+		| Issue<"array", "issue.invalidArrayElements", undefined>
+		| Issue<
+				"array",
+				"issue.invalidArrayLength",
+				{ expected: 1; received: number }
+		  >
+		| Issue<
+				"array",
+				"issue.unexpectedType",
+				{ expected: "type.array"; received: TypeKeys }
+		  >
+	>,
+	SchemaAsyncOfEncoder<E>
+>;
 export function oneOrMore<T, D extends Encoder<T, T>>(
 	encoder: D & DefaultSyncEncoder<D>,
 ): Encoder<[T, ...Array<T>]>;
@@ -833,7 +865,32 @@ export function oneOrMore<
 	encoder: E,
 ): Encoder<
 	[EncoderInput<E>, ...EncoderInput<E>[]],
-	OneOrMoreEncodeResponse<E>,
+	[EncoderOutputOf<E>, ...EncoderOutputOf<E>[]],
+	ArrayEncodeIssues<
+		E,
+		| Issue<"array", "issue.invalidArrayElements", undefined>
+		| Issue<
+				"array",
+				"issue.invalidArrayLength",
+				{ expected: 1; received: number }
+		  >
+		| Issue<
+				"array",
+				"issue.unexpectedType",
+				{ expected: "type.array"; received: TypeKeys }
+		  >
+	>,
+	SchemaAsyncOfEncoder<E>
+>;
+// Wide default: an explicit `oneOrMore<T>` otherwise binds `T` to the encoder.
+export function oneOrMore<
+	T,
+	E extends Encoder<any, T, any, any> = Encoder<any, T, any, any>,
+>(
+	encoder: E,
+): Encoder<
+	[T, ...T[]],
+	[T, ...T[]],
 	ArrayEncodeIssues<
 		E,
 		| Issue<"array", "issue.invalidArrayElements", undefined>
@@ -874,12 +931,23 @@ export function optional<
 	true
 >;
 export function optional<
+	E extends Encoder<any, Promise<unknown>, CodecIssue, boolean>,
+>(
+	encoder: E,
+): Encoder<
+	EncoderInput<E> | null | undefined,
+	Promise<Awaited<EncoderOutputOf<E>> | undefined>,
+	E extends Encoder<unknown, unknown, infer I, boolean> ? I : never,
+	SchemaAsyncOfEncoder<E>,
+	true
+>;
+export function optional<
 	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 >(
 	encoder: E,
 ): Encoder<
 	EncoderInput<E> | null | undefined,
-	OptionalEncodeResponse<EncoderOutput<E>>,
+	EncoderOutputOf<E> | undefined,
 	E extends Encoder<unknown, unknown, infer I, boolean> ? I : never,
 	SchemaAsyncOfEncoder<E>,
 	true
@@ -913,6 +981,32 @@ export function optional(
 /**
  * Encodes a record.
  */
+// Sync key. `RecordEncodeResponse` leaves the promise check open when the
+// key output is a generic primitive.
+export function record<
+	K extends Encoder<unknown, PropertyKey, CodecIssue, boolean>,
+	V extends Encoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	key: K,
+	value: V,
+): Encoder<
+	Record<EncoderInput<K> & PropertyKey, EncoderInput<V>>,
+	Record<EncoderOutputOf<K> & PropertyKey, EncoderOutputOf<V>>,
+	RecordEncodeIssues<
+		K,
+		V,
+		| Issue<"record", "issue.invalidRecord", undefined>
+		| Issue<"record", "issue.invalidRecordKey", { key: string }>
+		| Issue<
+				"record",
+				"issue.unexpectedType",
+				{ expected: "type.object"; received: TypeKeys }
+		  >
+	>,
+	[SchemaAsyncOfEncoder<K>, SchemaAsyncOfEncoder<V>] extends [false, false]
+		? false
+		: true
+>;
 export function record<
 	K extends Encoder<unknown, Awaitable<PropertyKey>, CodecIssue, boolean>,
 	V extends Encoder<unknown, unknown, CodecIssue, boolean>,
@@ -936,7 +1030,11 @@ export function record<
 	[SchemaAsyncOfEncoder<K>, SchemaAsyncOfEncoder<V>] extends [false, false]
 		? false
 		: true
-> {
+>;
+export function record(
+	key: Encoder<unknown, Awaitable<PropertyKey>, CodecIssue, boolean>,
+	value: Encoder<unknown, unknown, CodecIssue, boolean>,
+) {
 	return asEncoder(decodeRecord(key as never, value as never));
 }
 
@@ -1003,6 +1101,52 @@ export function tuple<
 ): Encoder<
 	[EncoderInput<A>, EncoderInput<B>],
 	[EncoderOutputOf<A>, EncoderOutputOf<B>]
+>;
+export function tuple<
+	E extends Encoder<any, Promise<unknown>, CodecIssue, boolean>,
+>(
+	encoder: E,
+): Encoder<
+	Promise<[Awaited<EncoderOutputOf<E>>]>,
+	Promise<[Awaited<EncoderOutputOf<E>>]>,
+	TupleEncodeIssues<
+		readonly [E],
+		| Issue<"tuple:elements", "issue.invalidArrayElements", undefined>
+		| Issue<
+				"tuple:length",
+				"issue.invalidArrayLength",
+				{ expected: number; received: number }
+		  >
+		| Issue<
+				"tuple:type",
+				"issue.unexpectedType",
+				{ expected: "type.array"; received: TypeKeys }
+		  >
+	>,
+	SchemaAsyncOfEncoder<E>
+>;
+// One sync element. `TupleEncodeResponse` would leave the promise check open
+// for a generic primitive.
+export function tuple<E extends Encoder<unknown, unknown, CodecIssue, boolean>>(
+	encoder: E,
+): Encoder<
+	[EncoderInput<E>],
+	[EncoderOutputOf<E>],
+	TupleEncodeIssues<
+		readonly [E],
+		| Issue<"tuple:elements", "issue.invalidArrayElements", undefined>
+		| Issue<
+				"tuple:length",
+				"issue.invalidArrayLength",
+				{ expected: number; received: number }
+		  >
+		| Issue<
+				"tuple:type",
+				"issue.unexpectedType",
+				{ expected: "type.array"; received: TypeKeys }
+		  >
+	>,
+	SchemaAsyncOfEncoder<E>
 >;
 export function tuple<
 	const U extends readonly Encoder<unknown, unknown, CodecIssue, boolean>[],

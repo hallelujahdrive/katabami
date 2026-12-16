@@ -605,6 +605,8 @@ describe("Encoder", () => {
 			object,
 			oneOrMore,
 			optional,
+			record,
+			string,
 			tuple,
 			union,
 		} = encoder;
@@ -968,6 +970,160 @@ describe("Encoder", () => {
 			>();
 		});
 
+		test("literal element follows the declared array", () => {
+			const inferred = <T extends Primitive>(key: T): Encoder<{ foo: T[] }> =>
+				object<{ foo: T[] }>({ foo: array(literal(key)) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Encoder<{ foo: Array<string> }>
+			>();
+		});
+
+		test("explicit literal element follows the declared array", () => {
+			const inferred = <T extends Primitive>(key: T): Encoder<{ foo: T[] }> =>
+				object<{ foo: T[] }>({ foo: array<T>(literal(key)) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Encoder<{ foo: Array<string> }>
+			>();
+		});
+
+		test("promise element stays a promise of the array", () => {
+			const inferred = <T extends Primitive>(
+				encoded: Encoder<Promise<T>>,
+			): Encoder<{ foo: Promise<T[]> }> =>
+				object<{ foo: Promise<T[]> }>({ foo: array(encoded) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Encoder<{ foo: Promise<Array<string>> }>
+			>();
+		});
+
+		test("literal element follows the declared non-empty array", () => {
+			const inferred = <T extends Primitive>(
+				key: T,
+			): Encoder<{ foo: [T, ...T[]] }> =>
+				object<{ foo: [T, ...T[]] }>({ foo: oneOrMore(literal(key)) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Encoder<{ foo: [string, ...string[]] }>
+			>();
+		});
+
+		test("explicit literal element follows the declared non-empty array", () => {
+			const inferred = <T extends Primitive>(
+				key: T,
+			): Encoder<{ foo: [T, ...T[]] }> =>
+				object<{ foo: [T, ...T[]] }>({ foo: oneOrMore<T>(literal(key)) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Encoder<{ foo: [string, ...string[]] }>
+			>();
+		});
+
+		test("promise element stays a promise of the non-empty array", () => {
+			const inferred = <T extends Primitive>(
+				encoded: Encoder<Promise<T>>,
+			): Encoder<{ foo: Promise<[T, ...T[]]> }> =>
+				object<{ foo: Promise<[T, ...T[]]> }>({ foo: oneOrMore(encoded) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Encoder<{ foo: Promise<[string, ...string[]]> }>
+			>();
+		});
+
+		test("literal element follows the declared tuple", () => {
+			const inferred = <T extends Primitive>(key: T): Encoder<{ foo: [T] }> =>
+				object<{ foo: [T] }>({ foo: tuple(literal(key)) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Encoder<{ foo: [string] }>
+			>();
+		});
+
+		test("literal pair follows the declared tuple", () => {
+			const inferred = <T extends Primitive>(
+				key: T,
+			): Encoder<{ foo: [T, T] }> =>
+				object<{ foo: [T, T] }>({
+					foo: tuple(literal(key), literal(key)),
+				});
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Encoder<{ foo: [string, string] }>
+			>();
+		});
+
+		test("literal member follows the declared union", () => {
+			const inferred = <T extends Primitive>(
+				key: T,
+			): Encoder<{ foo: "x" | T }> =>
+				object<{ foo: "x" | T }>({
+					foo: union(literal(key), literal("x")),
+				});
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Encoder<{ foo: string }>
+			>();
+		});
+
+		test("literal value follows the declared record", () => {
+			const inferred = <T extends Primitive>(
+				key: T,
+			): Encoder<{ foo: Record<string, T> }> =>
+				object<{ foo: Record<string, T> }>({
+					foo: record(string(), literal(key)),
+				});
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Encoder<{ foo: Record<string, string> }>
+			>();
+		});
+
+		test("literal key follows the declared record", () => {
+			const inferred = <T extends string>(
+				key: T,
+			): Encoder<{ foo: Record<T, number> }> =>
+				object<{ foo: Record<T, number> }>({
+					foo: record(literal(key), number()),
+				});
+
+			expectTypeOf<ReturnType<typeof inferred<"a">>>().toEqualTypeOf<
+				Encoder<{ foo: Record<"a", number> }>
+			>();
+		});
+
+		test("literal value follows the declared optional output", () => {
+			const inferred = <T extends Primitive>(
+				key: T,
+			): Encoder<{ foo: T | undefined }> =>
+				object<{ foo: T | undefined }>({ foo: optional(literal(key)) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Encoder<{ foo: string | undefined }>
+			>();
+		});
+
+		test("literal value follows the declared nullable output", () => {
+			const inferred = <T extends Primitive>(
+				key: T,
+			): Encoder<{ foo: null | T }> =>
+				object<{ foo: null | T }>({ foo: nullable(literal(key)) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Encoder<{ foo: null | string }>
+			>();
+		});
+
+		test("literal identity follows the declared output", () => {
+			const inferred = <T extends Primitive>(key: T): Encoder<{ foo: T }> =>
+				object<{ foo: T }>({ foo: map((value) => value, literal(key)) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Encoder<{ foo: string }>
+			>();
+		});
+
 		test("tuple pair field keeps separate input and output", () => {
 			const inferred = <In, Out>(
 				encoded: Encoder<In, Out>,
@@ -980,6 +1136,3 @@ describe("Encoder", () => {
 		});
 	});
 });
-
-const _encoder = <T extends Primitive>(key: T) =>
-	encoder.object<{ foo: T[] }>({ foo: encoder.array(encoder.literal(key)) });
