@@ -27,7 +27,6 @@ import type {
 	MapDecodeResponse,
 	MergeIssues,
 	NullableDecodeResponse,
-	ObjectDecodeInput,
 	ObjectDecodeIssues,
 	ObjectDecodeResponse,
 	ObjectDecoders,
@@ -37,7 +36,6 @@ import type {
 	RecordDecodeInput,
 	RecordDecodeIssues,
 	RecordDecodeResponse,
-	RecordSchemaHasPromise,
 	Resolved,
 	Result,
 	SchemaAsyncOf,
@@ -52,6 +50,8 @@ import type {
 	UnionDecodeIssues,
 	UnionDecodeResponse,
 	UnionDecoders,
+	ObjectDecoder,
+	UnionContainerIssues,
 } from "../types";
 import { isRecord } from "../utils";
 import { OutputSchemaAccessError } from "./error";
@@ -1819,19 +1819,73 @@ const decodeUnionFunc =
  * @param {IDecoder<T>} decoder - The decoder to use.
  * @returns {IDecoder<Array<T>, Array<T>, ArrayDecodeIssues<U, Issue<"array", "issue.invalidArrayElements", undefined> | Issue<"array", "issue.unexpectedValue", { expected: "type.array"; received: TypeKeys }>>>} A decoder that decodes an array.
  */
-export function array<T, D extends IDecoder<T, T>>(
-	decoder: D & DefaultSyncDecoder<D>,
+// Above the same-type overload. `IDecoder<Promise<T>>` would otherwise
+// become `Promise<T>[]`. A generic primitive does not extend
+// `Promise<unknown>`, so that call uses a later overload.
+export function array<
+	U extends IDecoder<any, Promise<unknown>, CodecIssue, boolean>,
+>(
+	decoder: U,
+): IDecoder<
+	Promise<Array<Awaited<DecoderOutputOf<U>>>>,
+	Promise<Array<Awaited<DecoderOutputOf<U>>>>,
+	ArrayDecodeIssues<
+		U,
+		| Issue<"array", "issue.invalidArrayElements", undefined>
+		| Issue<
+				"array",
+				"issue.unexpectedValue",
+				{ expected: "type.array"; received: TypeKeys }
+		  >
+	>,
+	SchemaAsyncOf<U>
+>;
+// `D` comes from the argument. Default issues stay here; `.catch` is `never`
+// and falls through. `IDecoder<T, T>` would pin an explicit `array<T>` to
+// `IssuesFor<T>` and reject that decoder.
+export function array<
+	T,
+	D extends IDecoder<unknown, unknown, CodecIssue, false>,
+>(
+	decoder: [DecoderInput<D>, DecoderOutputOf<D>] extends [T, T]
+		? D & DefaultSyncDecoder<D>
+		: never,
 ): IDecoder<Array<T>>;
 export function array<
 	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
 >(
 	decoder: D & DefaultIssueDecoder<D>,
 ): IDecoder<Array<DecoderInput<D>>, Array<DecoderOutputOf<D>>>;
-export function array<T, U extends IDecoder<any, T, any, any> = IDecoder<T>>(
+// Sync element, including a generic primitive. `ArrayDecodeResponse` would
+// leave `[T] extends [Awaited<T>] ? T[] : Promise<...>` open, which is not `T[]`.
+export function array<
+	U extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
 	decoder: U,
 ): IDecoder<
-	ArrayDecodeResponse<U>,
-	ArrayDecodeResponse<U>,
+	Array<DecoderInput<U>>,
+	Array<DecoderOutputOf<U>>,
+	ArrayDecodeIssues<
+		U,
+		| Issue<"array", "issue.invalidArrayElements", undefined>
+		| Issue<
+				"array",
+				"issue.unexpectedValue",
+				{ expected: "type.array"; received: TypeKeys }
+		  >
+	>,
+	SchemaAsyncOf<U>
+>;
+// Wide default: an explicit `array<T>` otherwise fills `U` with `IDecoder<T>`
+// and rejects issues replaced by `.catch`.
+export function array<
+	T,
+	U extends IDecoder<any, T, any, any> = IDecoder<any, T, any, any>,
+>(
+	decoder: U,
+): IDecoder<
+	Array<T>,
+	Array<T>,
 	ArrayDecodeIssues<
 		U,
 		| Issue<"array", "issue.invalidArrayElements", undefined>
@@ -2138,6 +2192,20 @@ export function map<D extends IDecoder<unknown, unknown, CodecIssue, boolean>>(
 ): IDecoder<DecoderInput<D>, DecoderOutputOf<D>>;
 export function map<
 	T,
+	D extends IDecoder<any, Promise<unknown>, CodecIssue, boolean>,
+>(
+	mapFunc: (value: Awaited<DecoderOutputOf<D>>) => T,
+	decoder: D,
+): IDecoder<DecoderInput<D>, Promise<T>, MapDecodeIssues<[D]>, true>;
+export function map<
+	T,
+	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	mapFunc: (value: DecoderOutputOf<D>) => T,
+	decoder: D,
+): IDecoder<DecoderInput<D>, T, MapDecodeIssues<[D]>, SchemaAsyncOf<D>>;
+export function map<
+	T,
 	U extends Array<IDecoder<unknown>> = Array<IDecoder<unknown>>,
 >(
 	mapFunc: MapDecodeFunction<T, U>,
@@ -2174,6 +2242,26 @@ export function nullable<
 >(
 	decoder: D & DefaultIssueDecoder<D>,
 ): IDecoder<DecoderInput<D> | null, DecoderOutputOf<D> | null>;
+export function nullable<
+	D extends IDecoder<any, Promise<unknown>, CodecIssue, boolean>,
+>(
+	decoder: D,
+): IDecoder<
+	DecoderInput<D> | null,
+	Promise<Awaited<DecoderOutputOf<D>> | null>,
+	D extends IDecoder<any, any, infer I, any> ? I : never,
+	SchemaAsyncOf<D>
+>;
+export function nullable<
+	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	decoder: D,
+): IDecoder<
+	DecoderInput<D> | null,
+	DecoderOutputOf<D> | null,
+	D extends IDecoder<any, any, infer I, any> ? I : never,
+	SchemaAsyncOf<D>
+>;
 export function nullable<
 	T,
 	I extends CodecIssue = Issues,
@@ -2260,20 +2348,19 @@ type DefaultSyncDecoder<D> =
 			: never
 		: never;
 
-type ObjectContainerIssues =
-	| Issue<"object", "issue.invalidObject", undefined>
-	| Issue<
-			"object",
-			"issue.unexpectedType",
-			{ expected: "type.object"; received: TypeKeys }
-	  >;
-
-type ObjectDecoder<U extends Record<string, IDecoder<unknown>>> = IDecoder<
-	ObjectDecodeInput<U>,
-	ObjectDecodeResponse<U>,
-	ObjectDecodeIssues<U, ObjectContainerIssues>,
-	RecordSchemaHasPromise<U> extends true ? true : false
->;
+// `decodeValue` and `~standard` only. A full `Decoder` is invariant in its
+// issue tree, so a nested object is not a `Decoder<..., CodecIssue>`.
+// A generic field leaves the sync/async check open, so the result may be a
+// promise or a result.
+type ObjectFieldDecoder<In, Out> = {
+	readonly "~standard": {
+		readonly types?: {
+			readonly input: In;
+			readonly output: Resolved<Out>;
+		};
+	};
+	decodeValue: (value: unknown) => DecodeResult<Out, any> | Promise<unknown>;
+};
 
 type ObjectOutput<In extends Record<string, unknown>, Out> = {
 	[K in keyof In]: unknown;
@@ -2286,7 +2373,7 @@ type ObjectOutputFor<In, Out> = unknown extends In
 		: never;
 
 type ObjectShape<In extends Record<string, unknown>, Out> = {
-	[K in keyof In]-?: IDecoder<In[K], Out[K & keyof Out], CodecIssue, boolean>;
+	[K in keyof In]-?: ObjectFieldDecoder<In[K], Out[K & keyof Out]>;
 };
 
 type OptionalDefined<In> = Exclude<In, null | undefined>;
@@ -2299,7 +2386,6 @@ type OptionalWithOutput<
 > = [DecoderOutputOf<D>] extends [Out]
 	? D
 	: IDecoder<DecoderInput<D>, Out, CodecIssue, boolean>;
-
 type SyncTupleDecoders<T extends readonly unknown[]> = T extends readonly [
 	infer Head,
 	...infer Tail,
@@ -2320,7 +2406,6 @@ type TupleContainerIssues =
 			"issue.unexpectedType",
 			{ expected: "type.array"; received: TypeKeys }
 	  >;
-type UnionContainerIssues = Issue<"union", "issue.invalidUnion", undefined>;
 /**
  * Create a decoder for an object. Each field decoder reads that field of the input.
  * Pass `object<Input, Output>(decoders)` when those types are already declared.
@@ -2393,6 +2478,31 @@ export function object(
  * @param {IDecoder<T>} decoder The decoder to use for elements.
  * @returns {IDecoder<OneOrMoreDecodeResponse<U>, OneOrMoreDecodeResponse<U>, ArrayDecodeIssues<U, Issue<"array", "issue.invalidArrayElements", undefined> | Issue<"array", "issue.invalidArrayLength", { expected: 1; received: number }> | Issue<"array", "issue.unexpectedType", { expected: "type.array"; received: TypeKeys }>>>} A decoder that decodes a non-empty array.
  */
+// Above the same-type overload so `IDecoder<Promise<T>>` stays
+// `Promise<[T, ...T[]]>`.
+export function oneOrMore<
+	U extends IDecoder<any, Promise<unknown>, CodecIssue, boolean>,
+>(
+	decoder: U,
+): IDecoder<
+	Promise<[Awaited<DecoderOutputOf<U>>, ...Awaited<DecoderOutputOf<U>>[]]>,
+	Promise<[Awaited<DecoderOutputOf<U>>, ...Awaited<DecoderOutputOf<U>>[]]>,
+	ArrayDecodeIssues<
+		U,
+		| Issue<"array", "issue.invalidArrayElements", undefined>
+		| Issue<
+				"array",
+				"issue.invalidArrayLength",
+				{ expected: 1; received: number }
+		  >
+		| Issue<
+				"array",
+				"issue.unexpectedType",
+				{ expected: "type.array"; received: TypeKeys }
+		  >
+	>,
+	SchemaAsyncOf<U>
+>;
 export function oneOrMore<T, D extends IDecoder<T, T>>(
 	decoder: D & DefaultSyncDecoder<D>,
 ): IDecoder<[T, ...Array<T>]>;
@@ -2405,13 +2515,36 @@ export function oneOrMore<
 	[DecoderOutputOf<D>, ...Array<DecoderOutputOf<D>>]
 >;
 export function oneOrMore<
-	T,
-	U extends IDecoder<any, T, any, any> = IDecoder<T>,
+	U extends IDecoder<unknown, unknown, CodecIssue, boolean>,
 >(
 	decoder: U,
 ): IDecoder<
-	OneOrMoreDecodeResponse<U>,
-	OneOrMoreDecodeResponse<U>,
+	[DecoderInput<U>, ...DecoderInput<U>[]],
+	[DecoderOutputOf<U>, ...DecoderOutputOf<U>[]],
+	ArrayDecodeIssues<
+		U,
+		| Issue<"array", "issue.invalidArrayElements", undefined>
+		| Issue<
+				"array",
+				"issue.invalidArrayLength",
+				{ expected: 1; received: number }
+		  >
+		| Issue<
+				"array",
+				"issue.unexpectedType",
+				{ expected: "type.array"; received: TypeKeys }
+		  >
+	>,
+	SchemaAsyncOf<U>
+>;
+export function oneOrMore<
+	T,
+	U extends IDecoder<any, T, any, any> = IDecoder<any, T, any, any>,
+>(
+	decoder: U,
+): IDecoder<
+	[T, ...T[]],
+	[T, ...T[]],
 	ArrayDecodeIssues<
 		U,
 		| Issue<"array", "issue.invalidArrayElements", undefined>
@@ -2452,16 +2585,34 @@ export function optional<
 	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
 >(
 	decoder: D & DefaultIssueDecoder<D>,
-): IDecoder<DecoderInput<D> | undefined, DecoderOutputOf<D> | undefined>;
+): IDecoder<
+	DecoderInput<D> | undefined,
+	DecoderOutputOf<D> | undefined,
+	IssuesFor<DecoderOutputOf<D> | undefined>,
+	false,
+	true
+>;
+export function optional<
+	D extends IDecoder<any, Promise<unknown>, CodecIssue, boolean>,
+>(
+	decoder: D,
+): IDecoder<
+	DecoderInput<D> | undefined,
+	Promise<Awaited<DecoderOutputOf<D>> | undefined>,
+	OptionalIssues<D>,
+	SchemaAsyncOf<D>,
+	true
+>;
 export function optional<
 	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
 >(
 	decoder: D,
 ): IDecoder<
 	DecoderInput<D> | undefined,
-	OptionalDecodeResponse<DecoderOutputOf<D>>,
+	DecoderOutputOf<D> | undefined,
 	OptionalIssues<D>,
-	SchemaAsyncOf<D>
+	SchemaAsyncOf<D>,
+	true
 >;
 export function optional<
 	T,
@@ -2473,7 +2624,8 @@ export function optional<
 	OptionalDecodeResponse<T>,
 	OptionalDecodeResponse<T>,
 	I,
-	SchemaAsync
+	SchemaAsync,
+	true
 >;
 export function optional<
 	const In,
@@ -2488,7 +2640,13 @@ export function optional<
 	decoder: unknown extends In
 		? OptionalWithOutput<D, Out>
 		: IDecoder<OptionalDefined<In>, Out, CodecIssue, boolean>,
-): IDecoder<In | undefined, OptionalDecodeResponse<Out>>;
+): IDecoder<
+	In | undefined,
+	OptionalDecodeResponse<Out>,
+	IssuesFor<OptionalDecodeResponse<Out>>,
+	false,
+	true
+>;
 export function optional(
 	decoder: IDecoder<unknown, unknown, CodecIssue, boolean>,
 ) {
@@ -2515,6 +2673,50 @@ export function optional(
  * @returns {IDecoder<RecordDecodeInput<K, V>, RecordDecodeResponse<K, V>, RecordDecodeIssues<K, V, Issue<"record", "issue.invalidRecord", undefined> | Issue<"record", "issue.invalidRecordKey", { key: string }> | Issue<"record", "issue.unexpectedType", { expected: "type.object"; received: TypeKeys }>>>} A decoder that decodes a record.
  */
 export function record<
+	K extends IDecoder<unknown, PropertyKey, CodecIssue, boolean>,
+	V extends IDecoder<any, Promise<unknown>, CodecIssue, boolean>,
+>(
+	key: K,
+	value: V,
+): IDecoder<
+	RecordDecodeInput<K, V>,
+	RecordDecodeResponse<K, V>,
+	RecordDecodeIssues<
+		K,
+		V,
+		| Issue<"record", "issue.invalidRecord", undefined>
+		| Issue<"record", "issue.invalidRecordKey", { key: string }>
+		| Issue<
+				"record",
+				"issue.unexpectedType",
+				{ expected: "type.object"; received: TypeKeys }
+		  >
+	>,
+	[SchemaAsyncOf<K>, SchemaAsyncOf<V>] extends [false, false] ? false : true
+>;
+export function record<
+	K extends IDecoder<unknown, PropertyKey, CodecIssue, boolean>,
+	V extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	key: K,
+	value: V,
+): IDecoder<
+	Record<DecoderInput<K> & PropertyKey, DecoderInput<V>>,
+	Record<DecoderOutputOf<K> & PropertyKey, DecoderOutputOf<V>>,
+	RecordDecodeIssues<
+		K,
+		V,
+		| Issue<"record", "issue.invalidRecord", undefined>
+		| Issue<"record", "issue.invalidRecordKey", { key: string }>
+		| Issue<
+				"record",
+				"issue.unexpectedType",
+				{ expected: "type.object"; received: TypeKeys }
+		  >
+	>,
+	[SchemaAsyncOf<K>, SchemaAsyncOf<V>] extends [false, false] ? false : true
+>;
+export function record<
 	K extends IDecoder<unknown, Awaitable<PropertyKey>>,
 	V extends IDecoder<unknown>,
 >(
@@ -2535,7 +2737,11 @@ export function record<
 		  >
 	>,
 	[SchemaAsyncOf<K>, SchemaAsyncOf<V>] extends [false, false] ? false : true
-> {
+>;
+export function record<
+	K extends IDecoder<unknown, Awaitable<PropertyKey>>,
+	V extends IDecoder<unknown>,
+>(key: K, value: V) {
 	return new Codec<
 		RecordDecodeResponse<K, V>,
 		RecordDecodeIssues<
@@ -2692,6 +2898,65 @@ export function tuple<
 	[DecoderOutputOf<A>, DecoderOutputOf<B>]
 >;
 export function tuple<
+	D extends IDecoder<any, Promise<unknown>, CodecIssue, boolean>,
+>(
+	decoder: D,
+): IDecoder<
+	Promise<[Awaited<DecoderOutputOf<D>>]>,
+	Promise<[Awaited<DecoderOutputOf<D>>]>,
+	TupleDecodeIssues<[D], TupleContainerIssues>,
+	SchemaAsyncOf<D>
+>;
+export function tuple<
+	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	decoder: D,
+): IDecoder<
+	[DecoderInput<D>],
+	[DecoderOutputOf<D>],
+	TupleDecodeIssues<[D], TupleContainerIssues>,
+	SchemaAsyncOf<D>
+>;
+export function tuple<
+	A extends IDecoder<any, Promise<unknown>, CodecIssue, boolean>,
+	B extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+	U extends Array<IDecoder<unknown>> = [A, B],
+>(
+	first: A,
+	second: B,
+): IDecoder<
+	Promise<[Awaited<DecoderOutputOf<A>>, Awaited<DecoderOutputOf<B>>]>,
+	Promise<[Awaited<DecoderOutputOf<A>>, Awaited<DecoderOutputOf<B>>]>,
+	TupleDecodeIssues<U, TupleContainerIssues>,
+	[SchemaAsyncOf<A>, SchemaAsyncOf<B>] extends [false, false] ? false : true
+>;
+export function tuple<
+	A extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+	B extends IDecoder<any, Promise<unknown>, CodecIssue, boolean>,
+	U extends Array<IDecoder<unknown>> = [A, B],
+>(
+	first: A,
+	second: B,
+): IDecoder<
+	Promise<[Awaited<DecoderOutputOf<A>>, Awaited<DecoderOutputOf<B>>]>,
+	Promise<[Awaited<DecoderOutputOf<A>>, Awaited<DecoderOutputOf<B>>]>,
+	TupleDecodeIssues<U, TupleContainerIssues>,
+	[SchemaAsyncOf<A>, SchemaAsyncOf<B>] extends [false, false] ? false : true
+>;
+export function tuple<
+	A extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+	B extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+	U extends Array<IDecoder<unknown>> = [A, B],
+>(
+	first: A,
+	second: B,
+): IDecoder<
+	[DecoderInput<A>, DecoderInput<B>],
+	[DecoderOutputOf<A>, DecoderOutputOf<B>],
+	TupleDecodeIssues<U, TupleContainerIssues>,
+	[SchemaAsyncOf<A>, SchemaAsyncOf<B>] extends [false, false] ? false : true
+>;
+export function tuple<
 	T extends unknown[],
 	U extends Array<IDecoder<unknown>> | TupleDecoders<T> = TupleDecoders<T>,
 >(
@@ -2754,6 +3019,42 @@ export function union<
 ): IDecoder<
 	DecoderInput<A> | DecoderInput<B>,
 	DecoderOutputOf<A> | DecoderOutputOf<B>
+>;
+export function union<
+	A extends IDecoder<any, Promise<unknown>, CodecIssue, boolean>,
+	B extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	first: A,
+	second: B,
+): IDecoder<
+	DecoderInput<A> | DecoderInput<B>,
+	Promise<Awaited<DecoderOutputOf<A>> | Awaited<DecoderOutputOf<B>>>,
+	UnionDecodeIssues<[A, B], UnionContainerIssues>,
+	[SchemaAsyncOf<A>, SchemaAsyncOf<B>] extends [false, false] ? false : true
+>;
+export function union<
+	A extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+	B extends IDecoder<any, Promise<unknown>, CodecIssue, boolean>,
+>(
+	first: A,
+	second: B,
+): IDecoder<
+	DecoderInput<A> | DecoderInput<B>,
+	Promise<Awaited<DecoderOutputOf<A>> | Awaited<DecoderOutputOf<B>>>,
+	UnionDecodeIssues<[A, B], UnionContainerIssues>,
+	[SchemaAsyncOf<A>, SchemaAsyncOf<B>] extends [false, false] ? false : true
+>;
+export function union<
+	A extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+	B extends IDecoder<unknown, unknown, CodecIssue, boolean>,
+>(
+	first: A,
+	second: B,
+): IDecoder<
+	DecoderInput<A> | DecoderInput<B>,
+	DecoderOutputOf<A> | DecoderOutputOf<B>,
+	UnionDecodeIssues<[A, B], UnionContainerIssues>,
+	[SchemaAsyncOf<A>, SchemaAsyncOf<B>] extends [false, false] ? false : true
 >;
 export function union<
 	T,

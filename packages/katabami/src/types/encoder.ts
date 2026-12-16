@@ -44,15 +44,18 @@ export type ArrayEncodeResponse<
  *
  * `In` is the value the caller already has. `Out` is the encoded value.
  * `SchemaAsync` is whether schema getters return a Promise.
- * `I` defaults to {@link IssuesFor}<In>, so an `Encoder<T>` annotation keeps
- * the input's issue paths. Standard Schema output is {@link Resolved} of
- * `Out`, because `~standard.validate` unwraps async results.
+ * `_AcceptsUndefined` is set by `optional`. It is unused in the instance so it
+ * does not change assignability. Object inputs read it to omit that key.
+ * `undefined extends T` does not reduce for a generic `T` and would drop the key.
+ * Standard Schema output is {@link Resolved} of `Out`, because
+ * `~standard.validate` unwraps async results.
  */
 export interface Encoder<
 	In,
 	Out = In,
 	I extends CodecIssue = IssuesFor<In>,
 	SchemaAsync extends boolean = false,
+	_AcceptsUndefined extends boolean = false,
 > extends StandardSchemaV1<In, Resolved<Out>> {
 	/**
 	 * Applies another encoder chosen from the encoded value.
@@ -289,19 +292,20 @@ export type NullableEncodeResponse<T> =
 	T extends Promise<unknown> ? Promise<null | Resolved<T>> : null | T;
 
 /**
- * Object input. Keys whose encoder accepts `undefined` may be omitted.
+ * Object input. Keys of an encoder marked as accepting `undefined` may be omitted.
+ * The flag is a concrete boolean. `undefined extends T` stays open for a
+ * generic `T` and would drop the key from this mapped type.
  */
 export type ObjectEncodeInput<
 	U extends Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>,
 > = {
 	[
-		K in keyof U as undefined extends EncoderInput<U[K]> ? never : K
+		K in keyof U as [EncoderAcceptsUndefined<U[K]>] extends [true] ? never : K
 	]: EncoderInput<U[K]>;
 } & {
-	[K in keyof U as undefined extends EncoderInput<U[K]> ? K : never]?: Exclude<
-		EncoderInput<U[K]>,
-		undefined
-	>;
+	[
+		K in keyof U as [EncoderAcceptsUndefined<U[K]>] extends [true] ? K : never
+	]?: Exclude<EncoderInput<U[K]>, undefined>;
 } extends infer T
 	? { [K in keyof T]: T[K] }
 	: never;
@@ -317,6 +321,27 @@ export type ObjectEncodeIssues<
 		readonly [K in keyof T]?: EncoderIssues<T[K]>;
 	},
 	I
+>;
+
+export type ObjectEncoder<
+	U extends Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>,
+> = Encoder<
+	ObjectEncodeInput<U>,
+	ObjectEncodeResponse<U>,
+	ObjectEncodeIssues<
+		U,
+		| Issue<"object", "issue.invalidObject", undefined>
+		| Issue<
+				"object",
+				"issue.unexpectedType",
+				{ expected: "type.object"; received: TypeKeys }
+		  >
+	>,
+	U[keyof U] extends Encoder<unknown, unknown, CodecIssue, infer SchemaAsync>
+		? true extends SchemaAsync
+			? true
+			: false
+		: false
 >;
 
 /**
@@ -484,6 +509,13 @@ export type UnionEncodeResponse<
 	UnionEncodersHavePromise<T> extends true
 		? Promise<UnionEncodeResolved<T>>
 		: UnionEncodeValues<T>;
+
+type EncoderAcceptsUndefined<E> =
+	E extends Encoder<any, any, any, any, infer Flag>
+		? [Flag] extends [true]
+			? true
+			: false
+		: false;
 
 type ObjectEncodersHavePromise<
 	T extends Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>,

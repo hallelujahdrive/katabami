@@ -75,15 +75,19 @@ export type CodecWithIssues =
  * Decoder interface.
  *
  * `In` is the Standard Schema input. `map` and `andThen` keep it and replace
- * the output. `Out` is the decoded value. `SchemaAsync` is whether schema
- * getters return a Promise. Standard Schema output is {@link Resolved} of
- * `Out`, because `~standard.validate` unwraps async results.
+ * the output. `Out` is the decoded value.
+ * `_AcceptsUndefined` is set by `optional`. It is unused in the instance so it
+ * does not change assignability. Object inputs read it to omit that key.
+ * `undefined extends T` does not reduce for a generic `T` and would drop the key.
+ * Standard Schema output is {@link Resolved} of `Out`, because
+ * `~standard.validate` unwraps async results.
  */
 export interface Decoder<
 	In,
 	Out = In,
 	I extends CodecIssue = IssuesFor<Out>,
 	SchemaAsync extends boolean = false,
+	_AcceptsUndefined extends boolean = false,
 > extends StandardSchemaV1<In, Resolved<Out>> {
 	/**
 	 * Applies another decoder to the decoded value (sync nextFunc).
@@ -352,17 +356,18 @@ export type NullableDecodeResponse<T> =
 	T extends Promise<unknown> ? Promise<null | Resolved<T>> : null | T;
 
 /**
- * Object input. Keys whose decoder accepts `undefined` may be omitted.
+ * Object input. Keys of a decoder marked as accepting `undefined` may be omitted.
+ * The flag is a concrete boolean. `undefined extends T` stays open for a
+ * generic `T` and would drop the key from this mapped type.
  */
 export type ObjectDecodeInput<T extends Record<string, Decoder<unknown>>> = {
 	[
-		K in keyof T as undefined extends DecoderInput<T[K]> ? never : K
+		K in keyof T as [DecoderAcceptsUndefined<T[K]>] extends [true] ? never : K
 	]: DecoderInput<T[K]>;
 } & {
-	[K in keyof T as undefined extends DecoderInput<T[K]> ? K : never]?: Exclude<
-		DecoderInput<T[K]>,
-		undefined
-	>;
+	[
+		K in keyof T as [DecoderAcceptsUndefined<T[K]>] extends [true] ? K : never
+	]?: Exclude<DecoderInput<T[K]>, undefined>;
 } extends infer U
 	? { [K in keyof U]: U[K] }
 	: never;
@@ -384,6 +389,13 @@ export type ObjectDecodeIssues<
 			: never;
 	},
 	I
+>;
+
+export type ObjectDecoder<U extends Record<string, Decoder<unknown>>> = Decoder<
+	ObjectDecodeInput<U>,
+	ObjectDecodeResponse<U>,
+	ObjectDecodeIssues<U, ObjectContainerIssues>,
+	RecordSchemaHasPromise<U> extends true ? true : false
 >;
 
 /**
@@ -633,6 +645,13 @@ type AtFieldDecoder<
 	SchemaAsyncOf<U>
 >;
 
+type DecoderAcceptsUndefined<D> =
+	D extends Decoder<any, any, any, any, infer Flag>
+		? [Flag] extends [true]
+			? true
+			: false
+		: false;
+
 /**
  * Reads an encoder output back out of {@link DecodeResult}.
  * Promise outputs stay promises, matching {@link Infer} on decoders.
@@ -642,6 +661,14 @@ type InferEncoded<T> =
 		? Promise<InferEncodedValue<R>>
 		: InferEncodedValue<T>;
 type InferEncodedValue<T> = T extends { ok: true; value: infer V } ? V : never;
+
+type ObjectContainerIssues =
+	| Issue<"object", "issue.invalidObject", undefined>
+	| Issue<
+			"object",
+			"issue.unexpectedType",
+			{ expected: "type.object"; received: TypeKeys }
+	  >;
 
 /**
  * The helper type to check if a record has a promise.

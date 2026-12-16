@@ -34,3 +34,9 @@ export type Issue<
 		| Record<string, Primitive>
 		| undefined,
 > = IssueBase<T, Msg, Vers>;
+
+export type UnionContainerIssues = Issue<
+	"union",
+	"issue.invalidUnion",
+	undefined
+>;

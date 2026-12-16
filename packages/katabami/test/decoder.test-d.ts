@@ -88,6 +88,52 @@ describe("Decoder", () => {
 			>();
 		});
 
+		test("explicit element type accepts catch issues", () => {
+			const caught = <T extends Primitive>(
+				key: T,
+			): Decoder<T, T, Issues<Issue<"literal", "issue.failedToDecode">>> =>
+				literal(key).catch(() => {
+					return {
+						issues: createIssues("literal", "issue.failedToDecode"),
+						ok: false,
+					};
+				});
+			const inferred = <T extends Primitive>(key: T) => array<T>(caught(key));
+
+			expectTypeOf<Infer<ReturnType<typeof inferred<string>>>>().toEqualTypeOf<
+				Array<string>
+			>();
+		});
+
+		test("literal element follows the declared array", () => {
+			const inferred = <T extends Primitive>(key: T): Decoder<{ foo: T[] }> =>
+				object<{ foo: T[] }>({ foo: array(literal(key)) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Decoder<{ foo: Array<string> }>
+			>();
+		});
+
+		test("explicit literal element follows the declared array", () => {
+			const inferred = <T extends Primitive>(key: T): Decoder<{ foo: T[] }> =>
+				object<{ foo: T[] }>({ foo: array<T>(literal(key)) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Decoder<{ foo: Array<string> }>
+			>();
+		});
+
+		test("promise element stays a promise of the array", () => {
+			const inferred = <T extends Primitive>(
+				decoded: Decoder<Promise<T>>,
+			): Decoder<{ foo: Promise<T[]> }> =>
+				object<{ foo: Promise<T[]> }>({ foo: array(decoded) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Decoder<{ foo: Promise<Array<string>> }>
+			>();
+		});
+
 		test("input and output differ", () => {
 			const inferred = <In, Out>(
 				decoder: Decoder<In, Out>,
@@ -395,6 +441,15 @@ describe("Decoder", () => {
 			>();
 		});
 
+		test("literal identity follows the declared output", () => {
+			const inferred = <T extends Primitive>(key: T): Decoder<{ foo: T }> =>
+				object<{ foo: T }>({ foo: map((value) => value, literal(key)) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Decoder<{ foo: string }>
+			>();
+		});
+
 		test("identity keeps separate input and output", () => {
 			const inferred = <In, Out>(decoder: Decoder<In, Out>): Decoder<In, Out> =>
 				map((value) => value, decoder);
@@ -437,6 +492,17 @@ describe("Decoder", () => {
 
 				expectTypeOf<Infer<typeof _decoder>>().toEqualTypeOf<null | number>();
 				assertType<Decoder<null | number>>(_decoder);
+			});
+
+			test("literal value follows the declared output", () => {
+				const inferred = <T extends Primitive>(
+					key: T,
+				): Decoder<{ foo: null | T }> =>
+					object<{ foo: null | T }>({ foo: nullable(literal(key)) });
+
+				expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+					Decoder<{ foo: null | string }>
+				>();
 			});
 
 			test("input and output differ", () => {
@@ -671,6 +737,49 @@ describe("Decoder", () => {
 			>();
 		});
 
+		test("nested literal key follows the declared object", () => {
+			const inferred = <In extends object, Out extends object>(
+				decoded: Decoder<In, Out>,
+				key: keyof Out & string,
+			): Decoder<
+				{
+					bar: { key: keyof Out & string };
+					foo: In;
+					key: keyof Out & string;
+				},
+				{
+					bar: { key: keyof Out & string };
+					foo: Out;
+					key: keyof Out & string;
+				}
+			> =>
+				object<
+					{
+						bar: { key: keyof Out & string };
+						foo: In;
+						key: keyof Out & string;
+					},
+					{
+						bar: { key: keyof Out & string };
+						foo: Out;
+						key: keyof Out & string;
+					}
+				>({
+					bar: object({ key: literal(key) }),
+					foo: decoded,
+					key: literal(key),
+				});
+
+			expectTypeOf<
+				ReturnType<typeof inferred<{ a: string }, { b: number }>>
+			>().toEqualTypeOf<
+				Decoder<
+					{ bar: { key: "b" }; foo: { a: string }; key: "b" },
+					{ bar: { key: "b" }; foo: { b: number }; key: "b" }
+				>
+			>();
+		});
+
 		test("array field keeps separate input and output", () => {
 			const inferred = <In, Out>(
 				decoder: Decoder<In, Out>,
@@ -811,6 +920,39 @@ describe("Decoder", () => {
 			>();
 		});
 
+		test("literal element follows the declared non-empty array", () => {
+			const inferred = <T extends Primitive>(
+				key: T,
+			): Decoder<{ foo: [T, ...T[]] }> =>
+				object<{ foo: [T, ...T[]] }>({ foo: oneOrMore(literal(key)) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Decoder<{ foo: [string, ...string[]] }>
+			>();
+		});
+
+		test("explicit literal element follows the declared non-empty array", () => {
+			const inferred = <T extends Primitive>(
+				key: T,
+			): Decoder<{ foo: [T, ...T[]] }> =>
+				object<{ foo: [T, ...T[]] }>({ foo: oneOrMore<T>(literal(key)) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Decoder<{ foo: [string, ...string[]] }>
+			>();
+		});
+
+		test("promise element stays a promise of the non-empty array", () => {
+			const inferred = <T extends Primitive>(
+				decoded: Decoder<Promise<T>>,
+			): Decoder<{ foo: Promise<[T, ...T[]]> }> =>
+				object<{ foo: Promise<[T, ...T[]]> }>({ foo: oneOrMore(decoded) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Decoder<{ foo: Promise<[string, ...string[]]> }>
+			>();
+		});
+
 		test("input and output differ", () => {
 			const inferred = <In, Out>(
 				decoder: Decoder<In, Out>,
@@ -846,6 +988,17 @@ describe("Decoder", () => {
 					number | undefined
 				>();
 				assertType<Decoder<number | undefined>>(_decoder);
+			});
+
+			test("literal value follows the declared output", () => {
+				const inferred = <T extends Primitive>(
+					key: T,
+				): Decoder<{ foo: T | undefined }> =>
+					object<{ foo: T | undefined }>({ foo: optional(literal(key)) });
+
+				expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+					Decoder<{ foo: string | undefined }>
+				>();
 			});
 
 			test("input and output differ", () => {
@@ -1043,6 +1196,32 @@ describe("Decoder", () => {
 			>();
 		});
 
+		test("literal value follows the declared record", () => {
+			const inferred = <T extends Primitive>(
+				key: T,
+			): Decoder<{ foo: Record<string, T> }> =>
+				object<{ foo: Record<string, T> }>({
+					foo: record(string(), literal(key)),
+				});
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Decoder<{ foo: Record<string, string> }>
+			>();
+		});
+
+		test("literal key follows the declared record", () => {
+			const inferred = <T extends string>(
+				key: T,
+			): Decoder<{ foo: Record<T, number> }> =>
+				object<{ foo: Record<T, number> }>({
+					foo: record(literal(key), number()),
+				});
+
+			expectTypeOf<ReturnType<typeof inferred<"a">>>().toEqualTypeOf<
+				Decoder<{ foo: Record<"a", number> }>
+			>();
+		});
+
 		test("key decoder output must be a property key", () => {
 			expectTypeOf<Parameters<typeof record>[0]>().toEqualTypeOf<
 				Decoder<unknown, Awaitable<PropertyKey>>
@@ -1138,6 +1317,28 @@ describe("Decoder", () => {
 			>().toEqualTypeOf<Decoder<[string, boolean], [number, bigint]>>();
 		});
 
+		test("literal element follows the declared tuple", () => {
+			const inferred = <T extends Primitive>(key: T): Decoder<{ foo: [T] }> =>
+				object<{ foo: [T] }>({ foo: tuple(literal(key)) });
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Decoder<{ foo: [string] }>
+			>();
+		});
+
+		test("literal pair follows the declared tuple", () => {
+			const inferred = <T extends Primitive>(
+				key: T,
+			): Decoder<{ foo: [T, T] }> =>
+				object<{ foo: [T, T] }>({
+					foo: tuple(literal(key), literal(key)),
+				});
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Decoder<{ foo: [string, string] }>
+			>();
+		});
+
 		test("has promise", () => {
 			const _decoder = tuple(
 				literal("foo").andThen((value) => {
@@ -1201,6 +1402,19 @@ describe("Decoder", () => {
 			expectTypeOf<
 				ReturnType<typeof inferred<string & {}, number>>
 			>().toEqualTypeOf<Decoder<"foo" | (string & {}), "foo" | number>>();
+		});
+
+		test("literal member follows the declared union", () => {
+			const inferred = <T extends Primitive>(
+				key: T,
+			): Decoder<{ foo: "x" | T }> =>
+				object<{ foo: "x" | T }>({
+					foo: union(literal(key), literal("x")),
+				});
+
+			expectTypeOf<ReturnType<typeof inferred<string>>>().toEqualTypeOf<
+				Decoder<{ foo: string }>
+			>();
 		});
 
 		test("has promise", () => {
