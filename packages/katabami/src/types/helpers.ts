@@ -17,7 +17,7 @@ export type IsUnion<T, U = T> = T extends T
 /**
  * The resolved type of an awaitable.
  */
-export type Resolved<T> = T extends Promise<infer U> ? U : T;
+export type Resolved<T> = Awaited<T>;
 
 /**
  * Get the type of a type.

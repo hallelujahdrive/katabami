@@ -27,7 +27,6 @@ import type {
 	MapDecodeResponse,
 	MergeIssues,
 	NullableDecodeResponse,
-	ObjectDecodeInput,
 	ObjectDecodeIssues,
 	ObjectDecodeResponse,
 	ObjectDecoders,
@@ -37,7 +36,6 @@ import type {
 	RecordDecodeInput,
 	RecordDecodeIssues,
 	RecordDecodeResponse,
-	RecordSchemaHasPromise,
 	Resolved,
 	Result,
 	SchemaAsyncOf,
@@ -52,6 +50,8 @@ import type {
 	UnionDecodeIssues,
 	UnionDecodeResponse,
 	UnionDecoders,
+	ObjectDecoder,
+	UnionContainerIssues,
 } from "../types";
 import { isRecord } from "../utils";
 import { OutputSchemaAccessError } from "./error";
@@ -2241,20 +2241,6 @@ export function number(): IDecoder<
 
 const asDecoder = <D>(decoder: unknown): D => decoder as D;
 
-export type ObjectDecoder<U extends Record<string, IDecoder<unknown>>> =
-	IDecoder<
-		ObjectDecodeInput<U>,
-		ObjectDecodeResponse<U>,
-		ObjectDecodeIssues<U, ObjectContainerIssues>,
-		RecordSchemaHasPromise<U> extends true ? true : false
-	>;
-
-export type UnionContainerIssues = Issue<
-	"union",
-	"issue.invalidUnion",
-	undefined
->;
-
 type DecoderOutputOf<D> =
 	D extends IDecoder<any, infer Out, any, any> ? Out : never;
 
@@ -2287,13 +2273,19 @@ type DefaultSyncDecoder<D> =
 			: never
 		: never;
 
-type ObjectContainerIssues =
-	| Issue<"object", "issue.invalidObject", undefined>
-	| Issue<
-			"object",
-			"issue.unexpectedType",
-			{ expected: "type.object"; received: TypeKeys }
-	  >;
+// `decodeValue` and `~standard` only. A full `Decoder` is invariant in its
+// issue tree, so a nested object is not a `Decoder<..., CodecIssue>`.
+// A generic field leaves the sync/async check open, so the result may be a
+// promise or a result.
+type ObjectFieldDecoder<In, Out> = {
+	readonly "~standard": {
+		readonly types?: {
+			readonly input: In;
+			readonly output: Resolved<Out>;
+		};
+	};
+	decodeValue: (value: unknown) => DecodeResult<Out, any> | Promise<unknown>;
+};
 
 type ObjectOutput<In extends Record<string, unknown>, Out> = {
 	[K in keyof In]: unknown;
@@ -2306,7 +2298,7 @@ type ObjectOutputFor<In, Out> = unknown extends In
 		: never;
 
 type ObjectShape<In extends Record<string, unknown>, Out> = {
-	[K in keyof In]-?: IDecoder<In[K], Out[K & keyof Out], CodecIssue, boolean>;
+	[K in keyof In]-?: ObjectFieldDecoder<In[K], Out[K & keyof Out]>;
 };
 
 type OptionalDefined<In> = Exclude<In, null | undefined>;
@@ -2470,7 +2462,13 @@ export function optional<
 	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
 >(
 	decoder: D & DefaultIssueDecoder<D>,
-): IDecoder<DecoderInput<D> | undefined, DecoderOutputOf<D> | undefined>;
+): IDecoder<
+	DecoderInput<D> | undefined,
+	DecoderOutputOf<D> | undefined,
+	IssuesFor<DecoderOutputOf<D> | undefined>,
+	false,
+	true
+>;
 export function optional<
 	D extends IDecoder<unknown, unknown, CodecIssue, boolean>,
 >(
@@ -2479,7 +2477,8 @@ export function optional<
 	DecoderInput<D> | undefined,
 	OptionalDecodeResponse<DecoderOutputOf<D>>,
 	OptionalIssues<D>,
-	SchemaAsyncOf<D>
+	SchemaAsyncOf<D>,
+	true
 >;
 export function optional<
 	T,
@@ -2491,7 +2490,8 @@ export function optional<
 	OptionalDecodeResponse<T>,
 	OptionalDecodeResponse<T>,
 	I,
-	SchemaAsync
+	SchemaAsync,
+	true
 >;
 export function optional<
 	const In,
@@ -2506,7 +2506,13 @@ export function optional<
 	decoder: unknown extends In
 		? OptionalWithOutput<D, Out>
 		: IDecoder<OptionalDefined<In>, Out, CodecIssue, boolean>,
-): IDecoder<In | undefined, OptionalDecodeResponse<Out>>;
+): IDecoder<
+	In | undefined,
+	OptionalDecodeResponse<Out>,
+	IssuesFor<OptionalDecodeResponse<Out>>,
+	false,
+	true
+>;
 export function optional(
 	decoder: IDecoder<unknown, unknown, CodecIssue, boolean>,
 ) {

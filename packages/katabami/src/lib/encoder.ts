@@ -2,6 +2,7 @@ import type { Decoder, IssuesFor, SchemaAsyncOf } from "../types/decoder";
 import type {
 	ArrayEncodeIssues,
 	ArrayEncodeResponse,
+	EncodeResult,
 	Encoder,
 	EncoderForValue,
 	EncoderInput,
@@ -16,9 +17,7 @@ import type {
 	MapEncodeFunctionParams,
 	MapEncodeIssues,
 	NullableEncodeResponse,
-	ObjectEncodeInput,
-	ObjectEncodeIssues,
-	ObjectEncodeResponse,
+	ObjectEncoder,
 	ObjectEncoders,
 	OneOrMoreEncodeResponse,
 	OptionalEncodeResponse,
@@ -132,27 +131,6 @@ const passthroughIndex = <N extends number>(index: N) =>
 			output: () => unknownSchema,
 		},
 	);
-
-export type ObjectEncoder<
-	U extends Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>,
-> = Encoder<
-	ObjectEncodeInput<U>,
-	ObjectEncodeResponse<U>,
-	ObjectEncodeIssues<
-		U,
-		| Issue<"object", "issue.invalidObject", undefined>
-		| Issue<
-				"object",
-				"issue.unexpectedType",
-				{ expected: "type.object"; received: TypeKeys }
-		  >
-	>,
-	U[keyof U] extends Encoder<unknown, unknown, CodecIssue, infer SchemaAsync>
-		? true extends SchemaAsync
-			? true
-			: false
-		: false
->;
 
 // False for required fields, primitives, and method bags.
 // Stays open for `Partial<In>`, which is what makes that field optional.
@@ -302,6 +280,13 @@ type NestedPaths<
 					}[keyof T & string]
 				: never;
 
+// `encodeValue` only. A full `Encoder` is invariant in its issue tree, so a
+// nested object is not an `Encoder<..., CodecIssue>`. A generic field leaves
+// the sync/async check open, so the result may be a promise or a result.
+type ObjectFieldEncoder<In, Out> = {
+	encodeValue: (value: In) => EncodeResult<Out, any> | Promise<unknown>;
+};
+
 type ObjectOutput<In extends Record<string, unknown>, Out> = {
 	[K in keyof In]: unknown;
 } & Record<Exclude<keyof Out, keyof In>, never>;
@@ -313,7 +298,7 @@ type ObjectOutputFor<In, Out> = unknown extends In
 		: never;
 
 type ObjectShape<In extends Record<string, unknown>, Out> = {
-	[K in keyof In]-?: Encoder<In[K], Out[K & keyof Out], CodecIssue, boolean>;
+	[K in keyof In]-?: ObjectFieldEncoder<In[K], Out[K & keyof Out]>;
 };
 
 type PrependPath<Head extends string, Rest> = Rest extends readonly string[]
@@ -839,7 +824,13 @@ export function optional<
 	D extends Encoder<unknown, unknown, CodecIssue, boolean>,
 >(
 	encoder: D & DefaultIssueEncoder<D>,
-): Encoder<EncoderInput<D> | null | undefined, EncoderOutputOf<D> | undefined>;
+): Encoder<
+	EncoderInput<D> | null | undefined,
+	EncoderOutputOf<D> | undefined,
+	IssuesFor<EncoderInput<D> | null | undefined>,
+	false,
+	true
+>;
 export function optional<
 	E extends Encoder<unknown, unknown, CodecIssue, boolean>,
 >(
@@ -848,7 +839,8 @@ export function optional<
 	EncoderInput<E> | null | undefined,
 	OptionalEncodeResponse<EncoderOutput<E>>,
 	E extends Encoder<unknown, unknown, infer I, boolean> ? I : never,
-	SchemaAsyncOfEncoder<E>
+	SchemaAsyncOfEncoder<E>,
+	true
 >;
 export function optional<
 	const In,
@@ -863,7 +855,13 @@ export function optional<
 	encoder: unknown extends In
 		? EncoderWithOutput<E, Out>
 		: Encoder<OptionalEncoderDefined<In>, Out, CodecIssue, boolean>,
-): Encoder<In | null | undefined, OptionalEncodeResponse<Out>>;
+): Encoder<
+	In | null | undefined,
+	OptionalEncodeResponse<Out>,
+	IssuesFor<In | null | undefined>,
+	false,
+	true
+>;
 export function optional(
 	encoder: Encoder<unknown, unknown, CodecIssue, boolean>,
 ) {

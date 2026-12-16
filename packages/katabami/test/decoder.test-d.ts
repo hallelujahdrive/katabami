@@ -688,6 +688,49 @@ describe("Decoder", () => {
 			>();
 		});
 
+		test("nested literal key follows the declared object", () => {
+			const inferred = <In extends object, Out extends object>(
+				decoded: Decoder<In, Out>,
+				key: keyof Out & string,
+			): Decoder<
+				{
+					bar: { key: keyof Out & string };
+					foo: In;
+					key: keyof Out & string;
+				},
+				{
+					bar: { key: keyof Out & string };
+					foo: Out;
+					key: keyof Out & string;
+				}
+			> =>
+				object<
+					{
+						bar: { key: keyof Out & string };
+						foo: In;
+						key: keyof Out & string;
+					},
+					{
+						bar: { key: keyof Out & string };
+						foo: Out;
+						key: keyof Out & string;
+					}
+				>({
+					bar: object({ key: literal(key) }),
+					foo: decoded,
+					key: literal(key),
+				});
+
+			expectTypeOf<
+				ReturnType<typeof inferred<{ a: string }, { b: number }>>
+			>().toEqualTypeOf<
+				Decoder<
+					{ bar: { key: "b" }; foo: { a: string }; key: "b" },
+					{ bar: { key: "b" }; foo: { b: number }; key: "b" }
+				>
+			>();
+		});
+
 		test("array field keeps separate input and output", () => {
 			const inferred = <In, Out>(
 				decoder: Decoder<In, Out>,
