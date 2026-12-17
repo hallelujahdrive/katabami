@@ -547,11 +547,8 @@ describe("Encoder", () => {
 		encoder.index<unknown, string>(0);
 		// @ts-expect-error an unknown field is not known to be a string
 		encoder.field<unknown, string>("name");
-		encoder.object<
-			string,
-			// @ts-expect-error string is not an object input
-			{ name: string }
-		>({
+		// @ts-expect-error string is not an object input
+		encoder.object<string, { name: string }>({
 			name: encoder.string(),
 		});
 
@@ -687,6 +684,20 @@ describe("Encoder", () => {
 
 			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
 				Encoder<{ foo: string }, { foo: number }>
+			>();
+		});
+
+		test("mapped output type arguments follow a generic input", () => {
+			type X<T> = { [key in keyof T]: T[key] & { _out: never } };
+
+			const inferred = <T>(encoders: {
+				[key in keyof T]: Encoder<T[key], X<T[key]>>;
+			}) => object<T, X<T>>(encoders as never);
+
+			expectTypeOf<
+				ReturnType<typeof inferred<{ foo: string }>>
+			>().toEqualTypeOf<
+				Encoder<{ foo: string }, { foo: string & { _out: never } }>
 			>();
 		});
 
