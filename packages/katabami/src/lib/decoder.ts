@@ -2405,16 +2405,12 @@ type TupleContainerIssues =
 			{ expected: "type.array"; received: TypeKeys }
 	  >;
 /**
- * Create a decoder for an object. Each field decoder reads that field of the input.
- * Pass `object<Input, Output>(decoders)` when those types are already declared.
- * Each field decoder must accept that input field and produce that output field.
- * `Input` may be `unknown` when the value is not yet checked. Field decoders
- * are then checked by output only.
- */
-/**
- * Create a decoder for an object. Each field decoder reads that field of the input.
- * @template {Record<string, unknown>} T The type of the object.
- * @param {T} decoders The decoders for the object fields.
+ * Decode an object whose input and output are both `T`.
+ * `object<T>(decoders)` selects this overload. Each field decoder is checked by output only.
+ *
+ * @template {Record<string, unknown>} [T=never] Object type. Without `T`, this overload does not match.
+ * @param decoders Field decoders. The decoder for key `K` must output `T[K]`.
+ * @returns {IDecoder<NoInfer<T>>}
  */
 export function object<T extends Record<string, unknown> = never>(
 	decoders: [T] extends [never]
@@ -2424,9 +2420,12 @@ export function object<T extends Record<string, unknown> = never>(
 			: never,
 ): IDecoder<NoInfer<T>>;
 /**
- * Create a decoder for an object. Each field decoder reads that field of the input.
- * @template {Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>} U The type of the object.
- * @param {U} decoders The decoders for the object fields.
+ * Decode an object from sync field decoders whose input, output, and issues already match.
+ * Every key of the result is required.
+ *
+ * @template {Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>} U Field decoders.
+ * @param decoders Sync field decoders with default issues.
+ * @returns {IDecoder<{ [K in keyof U]-?: DecoderOutputOf<U[K]> }>}
  */
 export function object<
 	U extends Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>,
@@ -2434,9 +2433,12 @@ export function object<
 	[K in keyof U]-?: DecoderOutputOf<U[K]>;
 }>;
 /**
- * Create a decoder for an object. Each field decoder reads that field of the input.
- * @template {Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>} U The type of the object.
- * @param {U} decoders The decoders for the object fields.
+ * Decode an object from field decoders with default issues.
+ * Input and output may differ. Every key of the result is required.
+ *
+ * @template {Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>} U Field decoders.
+ * @param decoders Field decoders with default issues.
+ * @returns {IDecoder<{ [K in keyof U]-?: DecoderInput<U[K]> }, { [K in keyof U]-?: DecoderOutputOf<U[K]> }>}
  */
 export function object<
 	U extends Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>,
@@ -2445,9 +2447,12 @@ export function object<
 	{ [K in keyof U]-?: DecoderOutputOf<U[K]> }
 >;
 /**
- * Create a decoder for an object. Each field decoder reads that field of the input.
- * @template {Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>} U The type of the object.
- * @param {U} decoders The decoders for the object fields.
+ * Decode an object, keeping each key's optional modifier.
+ * Matches when at least one field decoder has default issues.
+ *
+ * @template {Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>} U Field decoders.
+ * @param {U} decoders Field decoders, including at least one with default issues.
+ * @returns {IDecoder<{ [K in keyof U]: DecoderInput<U[K]> }, { [K in keyof U]: DecoderOutputOf<U[K]> }>}
  */
 export function object<
 	U extends Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>,
@@ -2458,19 +2463,31 @@ export function object<
 	{ [K in keyof U]: DecoderOutputOf<U[K]> }
 >;
 /**
- * Create a decoder for an object. Each field decoder reads that field of the input.
- * @template {Record<string, unknown>} T The type of the object.
- * @template {ObjectDecoders<T>} U The type of the object decoders.
- * @param {U} decoders The decoders for the object fields.
+ * Decode an object from decoders that output `T`.
+ * The result keeps each field's issues and whether decoding is async.
+ * A field decoder that accepts `undefined` makes that key optional on the input.
+ *
+ * @template {Record<string, unknown>} T Object output.
+ * @template {ObjectDecoders<T>} [U=ObjectDecoders<T>] Field decoders. The decoder for key `K` outputs `T[K]`.
+ * @param {U} decoders Field decoders.
+ * @returns {ObjectDecoder<U>}
  */
 export function object<
 	T extends Record<string, unknown>,
 	U extends ObjectDecoders<T> = ObjectDecoders<T>,
 >(decoders: U): ObjectDecoder<U>;
 /**
- * Create a decoder for an object. Each field decoder reads that field of the input.
- * @template {Record<string, IDecoder<unknown, unknown, CodecIssue, boolean>>} U The type of the object.
- * @param {U} decoders The decoders for the object fields.
+ * Decode an object with a declared input and output.
+ * Pass `object<Input, Output>(decoders)` when those types are already declared.
+ * Each field decoder must accept that input field and produce that output field.
+ * `Input` may be `unknown` when the value is not yet checked. Field decoders
+ * are then checked by output only.
+ * When `Input` is an object, `Output` must use the same keys.
+ *
+ * @template In Object input. `unknown` checks field decoders by output only.
+ * @template Out Object output. For an object input, its keys match `In`.
+ * @param decoders Field decoders for `In` and `Out`.
+ * @returns {IDecoder<In, Out>}
  */
 export function object<
 	const In,

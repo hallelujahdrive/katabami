@@ -749,11 +749,12 @@ export function number(): Encoder<
 	return asEncoder(decodeNumber());
 }
 /**
- * Encodes an object. Each field encoder reads that field of the input.
- * Pass `object<Input, Output>(encoders)` when those types are already declared.
- * Each field encoder must accept that input field and produce that output field.
- * `Input` may be `unknown` when the value is not yet checked. Field encoders
- * are then checked by output only.
+ * Encode an object whose input and output are both `T`.
+ * `object<T>(encoders)` selects this overload. Each field encoder is checked by output only.
+ *
+ * @template {Record<string, unknown>} [T=never] Object type. Without `T`, this overload does not match.
+ * @param encoders Field encoders. The encoder for key `K` must output `T[K]`.
+ * @returns {Encoder<NoInfer<T>>}
  */
 export function object<T extends Record<string, unknown> = never>(
 	encoders: [T] extends [never]
@@ -762,6 +763,14 @@ export function object<T extends Record<string, unknown> = never>(
 			? { [K in keyof T]-?: Encoder<any, NoInfer<T[K]>, CodecIssue, boolean> }
 			: never,
 ): Encoder<NoInfer<T>>;
+/**
+ * Encode an object from sync field encoders whose input, output, and issues already match.
+ * Every key of the result is required.
+ *
+ * @template {Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>} U Field encoders.
+ * @param encoders Sync field encoders with default issues.
+ * @returns {Encoder<{ [K in keyof U]-?: EncoderOutputOf<U[K]> }>}
+ */
 export function object<
 	U extends Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>,
 >(encoders: { [K in keyof U]: U[K] & DefaultSyncEncoder<U[K]> }): Encoder<{
@@ -777,6 +786,15 @@ export function object<
 // required and nullable fields. This overload matches only when every field
 // inner is an all-optional, non-array object, and it stays above DefaultIssue
 // because TypeScript selects the first matching overload.
+/**
+ * Encode an object whose fields are all optional partial objects.
+ * Each key may be omitted. A present field is a `Partial` of the declared field.
+ *
+ * @template {Record<string, object>} In Field inputs before they are made partial and optional.
+ * @template {Record<string, unknown>} Out Field outputs before they are made partial and optional.
+ * @param encoders One encoder per field. It accepts `null | Partial<In[K]> | undefined` and outputs `Partial<Out[K]> | undefined`.
+ * @returns {Encoder<{ [K in keyof In]?: Partial<In[K]> }, { [K in keyof Out]?: Partial<Out[K]> }>}
+ */
 export function object<
 	In extends Record<string, object>,
 	Out extends Record<string, unknown>,
@@ -790,16 +808,47 @@ export function object<
 	{ [K in keyof In]?: Partial<In[K]> },
 	{ [K in keyof Out]?: Partial<Out[K]> }
 >;
+/**
+ * Encode an object from field encoders with default issues.
+ * Input and output may differ. Every key of the result is required.
+ *
+ * @template {Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>} U Field encoders.
+ * @param encoders Field encoders with default issues.
+ * @returns {Encoder<{ [K in keyof U]-?: EncoderInput<U[K]> }, { [K in keyof U]-?: EncoderOutputOf<U[K]> }>}
+ */
 export function object<
 	U extends Record<string, Encoder<unknown, unknown, CodecIssue, boolean>>,
 >(encoders: { [K in keyof U]: U[K] & DefaultIssueEncoder<U[K]> }): Encoder<
 	{ [K in keyof U]-?: EncoderInput<U[K]> },
 	{ [K in keyof U]-?: EncoderOutputOf<U[K]> }
 >;
+/**
+ * Encode an object from encoders that accept `T`.
+ * The result keeps each field's issues and whether encoding is async.
+ * An encoder that accepts `undefined` makes that key optional on the input.
+ *
+ * @template {Record<string, unknown>} T Object input.
+ * @template {ObjectEncoders<T>} U Field encoders. The encoder for key `K` accepts `T[K]`.
+ * @param {U} encoders Field encoders.
+ * @returns {ObjectEncoder<U>}
+ */
 export function object<
 	T extends Record<string, unknown>,
 	U extends ObjectEncoders<T>,
 >(encoders: U): ObjectEncoder<U>;
+/**
+ * Encode an object with a declared input and output.
+ * Pass `object<Input, Output>(encoders)` when those types are already declared.
+ * Each field encoder must accept that input field and produce that output field.
+ * `Input` may be `unknown` when the value is not yet checked. Field encoders
+ * are then checked by output only.
+ * When `Input` is an object, `Output` must use the same keys.
+ *
+ * @template In Object input. `unknown` checks field encoders by output only.
+ * @template Out Object output. For an object input, its keys match `In`.
+ * @param encoders Field encoders for `In` and `Out`.
+ * @returns {Encoder<In, Out>}
+ */
 export function object<
 	const In,
 	const Out,
