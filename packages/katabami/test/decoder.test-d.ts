@@ -704,11 +704,8 @@ describe("Decoder", () => {
 				// @ts-expect-error string decoder outputs string, not number
 				foo: string(),
 			});
-			object<
-				string,
-				// @ts-expect-error string is not an object input
-				{ foo: number }
-			>({
+			// @ts-expect-error string is not an object input
+			object<string, { foo: number }>({
 				foo: string().map((value) => value.length),
 			});
 		});
@@ -734,6 +731,20 @@ describe("Decoder", () => {
 
 			expectTypeOf<ReturnType<typeof inferred<string, number>>>().toEqualTypeOf<
 				Decoder<{ foo: string }, { foo: number }>
+			>();
+		});
+
+		test("mapped output type arguments follow a generic input", () => {
+			type X<T> = { [key in keyof T]: T[key] & { _out: never } };
+
+			const inferred = <T>(decoders: {
+				[key in keyof T]: Decoder<T[key], X<T[key]>>;
+			}) => object<T, X<T>>(decoders as never);
+
+			expectTypeOf<
+				ReturnType<typeof inferred<{ foo: string }>>
+			>().toEqualTypeOf<
+				Decoder<{ foo: string }, { foo: string & { _out: never } }>
 			>();
 		});
 

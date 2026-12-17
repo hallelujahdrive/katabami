@@ -802,7 +802,7 @@ export function object<
 >(encoders: U): ObjectEncoder<U>;
 export function object<
 	const In,
-	const Out extends ObjectOutputFor<In, Out>,
+	const Out,
 	const U extends Record<
 		string,
 		Encoder<unknown, unknown, CodecIssue, boolean>
@@ -810,8 +810,10 @@ export function object<
 >(
 	encoders: unknown extends In
 		? { [K in keyof Out]: EncoderWithOutput<U[K & keyof U], Out[K]> }
-		: [In] extends [Record<string, unknown>]
-			? ObjectShape<In, Out>
+		: [Out] extends [ObjectOutputFor<In, Out>]
+			? [In] extends [Record<string, unknown>]
+				? ObjectShape<In, Out>
+				: never
 			: never,
 ): Encoder<In, Out>;
 export function object(
